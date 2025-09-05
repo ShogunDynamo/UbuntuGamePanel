@@ -497,20 +497,23 @@ async function playNext(guild, voiceChannel, textChannel) {
         console.log(`🎵 Getting audio stream for: ${nextTrack.title}`);
         console.log(`🎵 Track URL: ${nextTrack.url}`);
         
-        // Use simple, reliable streaming like successful music bots
+        // Use more reliable approach - try play-dl with simpler settings
         console.log(`🎵 Creating audio stream...`);
         
-        // Use ytdl-core directly (more reliable than play-dl for Discord bots)
-        const ytdl = require('ytdl-core');
-        const audioStream = ytdl(nextTrack.url, { 
-            filter: 'audioonly',
-            quality: 'lowestaudio', // Use lowest audio for better compatibility
-            format: 'mp4'
-        });
-        
-        const resource = createAudioResource(audioStream, {
-            inlineVolume: true
-        });
+        let resource;
+        try {
+            // Use play-dl with basic settings (most reliable)
+            const stream = await play.stream(nextTrack.url);
+            resource = createAudioResource(stream.stream, {
+                inputType: stream.type,
+                inlineVolume: true
+            });
+            console.log(`✅ Audio streaming successful`);
+        } catch (error) {
+            console.log(`❌ Streaming failed: ${error.message}`);
+            // Create a simple fallback
+            throw new Error('Unable to stream audio - YouTube may be blocking requests');
+        }
         
         // Set volume
         if (resource.volume) {
