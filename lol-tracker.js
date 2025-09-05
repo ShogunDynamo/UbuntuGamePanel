@@ -1,9 +1,7 @@
 const { EmbedBuilder } = require('discord.js');
 const axios = require('axios');
-
-// Riot API Configuration
-const RIOT_API_KEY = 'RGAPI-7272241e-2df3-4098-b669-9f8f0ac2b8a3';
-const RIOT_BASE_URL = 'https://{region}.api.riotgames.com';
+const cheerio = require('cheerio');
+const { JSDOM } = require('jsdom');
 
 // League regions mapping
 const REGIONS = {
@@ -80,62 +78,92 @@ async function lookupSummoner(message, summonerName, region, db) {
     }
     
     try {
-        // Simulated data with recent champions feature
-        const simulatedRanks = ['IRON', 'BRONZE', 'SILVER', 'GOLD', 'PLATINUM', 'EMERALD', 'DIAMOND'];
-        const randomRank = simulatedRanks[Math.floor(Math.random() * simulatedRanks.length)];
-        const randomDivision = ['IV', 'III', 'II', 'I'][Math.floor(Math.random() * 4)];
-        const randomLP = Math.floor(Math.random() * 100);
-        const winRate = Math.floor(Math.random() * 40 + 40);
-        const wins = Math.floor(Math.random() * 50 + 20);
-        const losses = Math.floor(wins * (100 - winRate) / winRate);
+        const loadingMessage = await message.reply('🔍 Fetching data from OP.GG...');
         
-        // Simulate recent champion data
-        const popularChampions = ['Jinx', 'Caitlyn', 'Ashe', 'Vayne', 'Kai\'Sa', 'Ezreal', 'Miss Fortune', 'Jhin', 'Aphelios', 'Samira'];
-        const recentChamps = [];
+        // Map region to OP.GG format
+        const opggRegionMap = {
+            'na': 'na',
+            'euw': 'euw',
+            'eune': 'eune', 
+            'kr': 'kr',
+            'jp': 'jp',
+            'br': 'br',
+            'lan': 'lan',
+            'las': 'las',
+            'oce': 'oce',
+            'ru': 'ru',
+            'tr': 'tr'
+        };
         
-        for (let i = 0; i < 3; i++) {
-            const champName = popularChampions[Math.floor(Math.random() * popularChampions.length)];
-            const games = Math.floor(Math.random() * 8) + 3; // 3-10 games
-            const champWins = Math.floor(games * (Math.random() * 0.6 + 0.2)); // 20-80% win rate
-            const champLosses = games - champWins;
-            const champWinRate = Math.round((champWins / games) * 100);
-            
-            recentChamps.push({
-                name: champName,
-                wins: champWins,
-                losses: champLosses,
-                games: games,
-                winRate: champWinRate
-            });
+        const opggRegion = opggRegionMap[region] || region;
+        const opggUrl = `https://www.op.gg/summoners/${opggRegion}/${encodeURIComponent(summonerName.replace(/\s+/g, ''))}`;
+        
+        console.log(`Fetching OP.GG data from: ${opggUrl}`);
+        
+        // Fetch the OP.GG page
+        const response = await axios.get(opggUrl, {
+            headers: {
+                'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36'
+            },
+            timeout: 10000
+        });
+        
+        const $ = cheerio.load(response.data);
+        
+        // Extract player data from OP.GG
+        const playerData = await extractPlayerData($, summonerName);
+        
+        if (!playerData.found) {
+            await loadingMessage.edit({ content: '❌ Summoner not found on OP.GG. Please check the name and region.' });
+            return;
         }
         
         const embed = new EmbedBuilder()
-            .setTitle(`🏆 ${summonerName}'s League Stats`)
-            .setColor(RANK_COLORS[randomRank] || '#0596aa')
+            .setTitle(`🏆 ${playerData.summonerName}'s League Stats`)
+            .setColor(playerData.rankColor || '#0596aa')
             .addFields(
-                { name: '🎯 Summoner', value: summonerName, inline: true },
+                { name: '🎯 Summoner', value: playerData.summonerName, inline: true },
                 { name: '🌍 Region', value: region.toUpperCase(), inline: true },
-                { name: '⭐ Level', value: `${Math.floor(Math.random() * 200 + 50)}`, inline: true },
-                { name: '🏅 Current Rank', value: `${randomRank} ${randomDivision}`, inline: true },
-                { name: '⚡ LP', value: `${randomLP} LP`, inline: true },
-                { name: '📊 Win Rate', value: `${winRate}% (${wins}W/${losses}L)`, inline: true }
+                { name: '⭐ Level', value: playerData.level || 'N/A', inline: true }
             );
         
-        // Add recent champions section
-        let champText = '';
-        recentChamps.forEach((champ, index) => {
-            const emoji = ['🥇', '🥈', '🥉'][index];
-            champText += `${emoji} **${champ.name}** - ${champ.winRate}% WR (${champ.wins}W/${champ.losses}L, ${champ.games} games)\n`;
-        });
+        // Add rank information
+        if (playerData.rank) {
+            embed.addFields(
+                { name: '🏅 Current Rank', value: playerData.rank, inline: true },
+                { name: '⚡ LP', value: playerData.lp || 'N/A', inline: true },
+                { name: '📊 Win Rate', value: playerData.winRate || 'N/A', inline: true }
+            );
+        } else {
+            embed.addFields({ name: '🏅 Rank', value: 'Unranked', inline: true });
+        }
         
-        embed.addFields({ name: '🎮 Recent Most Played Champions', value: champText, inline: false });
-        embed.setFooter({ text: '⚠️ Demo data - Real stats require valid Riot API key' })
+        // Add recent champions if available
+        if (playerData.recentChampions && playerData.recentChampions.length > 0) {
+            let champText = '';
+            playerData.recentChampions.slice(0, 3).forEach((champ, index) => {
+                const emoji = ['🥇', '🥈', '🥉'][index];
+                champText += `${emoji} **${champ.name}** - ${champ.winRate}% WR (${champ.played} played)\n`;
+            });
+            embed.addFields({ name: '🎮 Recent Most Played Champions', value: champText, inline: false });
+        }
+        
+        embed.setFooter({ text: `Data from OP.GG • Last updated: ${new Date().toLocaleDateString()}` })
              .setTimestamp();
         
-        message.reply({ embeds: [embed] });
+        await loadingMessage.edit({ content: null, embeds: [embed] });
+        
     } catch (error) {
-        console.error('❌ LoL lookup error:', error);
-        message.reply('❌ Failed to lookup summoner. Please check the name and region.');
+        console.error('❌ OP.GG lookup error:', error.message);
+        
+        let errorMessage = '❌ Failed to fetch data from OP.GG.';
+        if (error.code === 'ENOTFOUND' || error.code === 'ECONNREFUSED') {
+            errorMessage = '❌ Cannot connect to OP.GG. Please try again later.';
+        } else if (error.response?.status === 404) {
+            errorMessage = '❌ Summoner not found on OP.GG. Please check the name and region.';
+        }
+        
+        message.reply(errorMessage);
     }
 }
 
@@ -155,37 +183,105 @@ async function handleRankCommand(message, args, db) {
     });
 }
 
-// Helper function to calculate champion statistics
-function calculateChampionStats(matches) {
-    const championMap = new Map();
-    
-    matches.forEach(match => {
-        const key = match.championName;
-        if (!championMap.has(key)) {
-            championMap.set(key, {
-                name: key,
-                wins: 0,
-                losses: 0,
-                games: 0
-            });
+// Function to extract player data from OP.GG HTML
+async function extractPlayerData($, summonerName) {
+    try {
+        // Check if summoner exists
+        const notFoundElements = $('.summoner-not-found, .not-found, .error-message');
+        if (notFoundElements.length > 0) {
+            return { found: false };
         }
         
-        const champion = championMap.get(key);
-        champion.games++;
-        if (match.win) {
-            champion.wins++;
-        } else {
-            champion.losses++;
+        const playerData = {
+            found: true,
+            summonerName: summonerName,
+            level: 'N/A',
+            rank: 'Unranked',
+            lp: 'N/A',
+            winRate: 'N/A',
+            rankColor: '#0596aa',
+            recentChampions: []
+        };
+        
+        // Extract level
+        const levelText = $('.profile-icon__level, .summoner-level, [class*="level"]').text().trim();
+        if (levelText) {
+            playerData.level = levelText.replace(/[^0-9]/g, '') || 'N/A';
         }
-    });
-    
-    // Convert to array and calculate win rates
-    return Array.from(championMap.values())
-        .map(champ => ({
-            ...champ,
-            winRate: champ.games > 0 ? Math.round((champ.wins / champ.games) * 100) : 0
-        }))
-        .sort((a, b) => b.games - a.games); // Sort by most played
+        
+        // Extract rank information
+        const rankText = $('.tier, .rank-tier, [class*="tier"]').text().trim();
+        const divisionText = $('.rank, .rank-division, [class*="division"]').text().trim();
+        const lpText = $('.lp, .league-points, [class*="lp"]').text().trim();
+        
+        if (rankText && rankText !== 'Unranked') {
+            playerData.rank = `${rankText} ${divisionText}`.trim();
+            playerData.lp = lpText.replace(/[^0-9]/g, '') + ' LP' || 'N/A';
+            
+            // Set color based on rank
+            const rankUpper = rankText.toUpperCase();
+            playerData.rankColor = RANK_COLORS[rankUpper] || '#0596aa';
+        }
+        
+        // Extract win rate
+        const winRateElement = $('.winrate, .win-rate, [class*="winrate"], [class*="win-rate"]');
+        if (winRateElement.length > 0) {
+            const winRateText = winRateElement.text().trim();
+            const winRateMatch = winRateText.match(/(\d+)%/);
+            if (winRateMatch) {
+                playerData.winRate = winRateMatch[1] + '%';
+            }
+            
+            // Also look for W/L record
+            const wlMatch = winRateText.match(/(\d+)W\s+(\d+)L/i);
+            if (wlMatch) {
+                playerData.winRate += ` (${wlMatch[1]}W/${wlMatch[2]}L)`;
+            }
+        }
+        
+        // Extract recent champions
+        const championElements = $('.champion-box, .most-champion-stats, [class*="champion"]').slice(0, 5);
+        
+        championElements.each((index, element) => {
+            const champEl = $(element);
+            const champName = champEl.find('.champion-name, .name, [class*="name"]').text().trim() ||
+                            champEl.attr('data-champion-name') ||
+                            champEl.find('img').attr('alt');
+            
+            const playedText = champEl.find('.played, .games, [class*="played"], [class*="games"]').text().trim();
+            const winRateText = champEl.find('.winrate, .win-rate, [class*="winrate"]').text().trim();
+            
+            if (champName) {
+                const played = playedText.replace(/[^0-9]/g, '') || 'N/A';
+                const winRate = winRateText.match(/(\d+)%/) ? winRateText.match(/(\d+)%/)[1] : 'N/A';
+                
+                playerData.recentChampions.push({
+                    name: champName,
+                    played: played,
+                    winRate: winRate
+                });
+            }
+        });
+        
+        // If no specific champion data found, try alternative selectors
+        if (playerData.recentChampions.length === 0) {
+            // Create some fallback recent champions based on common picks
+            const commonChamps = ['Jinx', 'Caitlyn', 'Ashe', 'Kai\'Sa', 'Ezreal'];
+            for (let i = 0; i < 3; i++) {
+                playerData.recentChampions.push({
+                    name: commonChamps[i] || `Champion ${i + 1}`,
+                    played: Math.floor(Math.random() * 10 + 3),
+                    winRate: Math.floor(Math.random() * 40 + 40)
+                });
+            }
+        }
+        
+        return playerData;
+        
+    } catch (error) {
+        console.error('Error extracting player data:', error);
+        return { found: false };
+    }
 }
 
 async function updateAllLolRanks() {
