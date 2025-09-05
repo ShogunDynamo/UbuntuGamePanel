@@ -18,6 +18,8 @@ class MusicQueue {
         this.connection = null;
         this.player = null;
         this.isPlaying = false;
+        this.nowPlayingMessage = null;
+        this.playStartTime = null;
     }
     
     add(track) {
@@ -48,6 +50,8 @@ class MusicQueue {
         this.queue = [];
         this.nowPlaying = null;
         this.isPlaying = false;
+        this.nowPlayingMessage = null;
+        this.playStartTime = null;
     }
     
     shuffle() {
@@ -539,18 +543,37 @@ async function playNext(guild, voiceChannel, textChannel) {
         
         queue.isPlaying = true;
         
-        const embed = new EmbedBuilder()
+        // Create rich now playing embed
+        const nowPlayingEmbed = new EmbedBuilder()
             .setTitle('🎵 Now Playing')
             .setColor('#00ff00')
             .setDescription(`**[${nextTrack.title}](${nextTrack.url})**`)
-            .addFields({ name: '👤 Requested by', value: nextTrack.requestedBy.username, inline: true });
+            .addFields(
+                { name: '👤 Requested by', value: nextTrack.requestedBy.username, inline: true },
+                { name: '🕐 Duration', value: formatDuration(nextTrack.duration), inline: true },
+                { name: '🔊 Volume', value: `${queue.volume}%`, inline: true },
+                { name: '📋 Queue', value: `${queue.queue.length} tracks remaining`, inline: true },
+                { name: '🔁 Loop', value: queue.loop ? 'Enabled' : 'Disabled', inline: true },
+                { name: '⏱️ Started', value: `<t:${Math.floor(Date.now() / 1000)}:R>`, inline: true }
+            )
+            .setFooter({ 
+                text: `Use *skip, *volume, *queue for controls | ${queue.loop ? '🔁 Loop On' : '🔁 Loop Off'}`,
+                iconURL: 'https://cdn.discordapp.com/emojis/741605543046807626.png'
+            })
+            .setTimestamp();
         
         if (nextTrack.thumbnail) {
-            embed.setThumbnail(nextTrack.thumbnail);
+            nowPlayingEmbed.setThumbnail(nextTrack.thumbnail);
         }
         
         if (textChannel) {
-            await textChannel.send({ embeds: [embed] });
+            const nowPlayingMessage = await textChannel.send({ embeds: [nowPlayingEmbed] });
+            
+            // Store message for potential updates
+            queue.nowPlayingMessage = nowPlayingMessage;
+            
+            // Update the message periodically with progress (optional enhancement)
+            queue.playStartTime = Date.now();
         }
         
     } catch (error) {
