@@ -1,6 +1,10 @@
 const { EmbedBuilder } = require('discord.js');
 const axios = require('axios');
 
+// Riot API Configuration
+const RIOT_API_KEY = 'RGAPI-7272241e-2df3-4098-b669-9f8f0ac2b8a3';
+const RIOT_BASE_URL = 'https://{region}.api.riotgames.com';
+
 // League regions mapping
 const REGIONS = {
     'na': 'na1',
@@ -14,6 +18,28 @@ const REGIONS = {
     'oce': 'oc1',
     'ru': 'ru',
     'tr': 'tr1'
+};
+
+// Regional routing for different API endpoints
+const REGIONAL_ROUTING = {
+    'na1': 'americas',
+    'br1': 'americas',
+    'la1': 'americas',
+    'la2': 'americas',
+    'kr': 'asia',
+    'jp1': 'asia',
+    'euw1': 'europe',
+    'eun1': 'europe',
+    'tr1': 'europe',
+    'ru': 'europe',
+    'oc1': 'sea'
+};
+
+// Champion data (basic mapping)
+const CHAMPION_NAMES = {
+    1: 'Annie', 2: 'Olaf', 3: 'Galio', 4: 'Twisted Fate', 5: 'Xin Zhao',
+    6: 'Urgot', 7: 'LeBlanc', 8: 'Vladimir', 9: 'Fiddlesticks', 10: 'Kayle',
+    // Add more as needed - this is a simplified version
 };
 
 const RANK_COLORS = {
@@ -53,34 +79,116 @@ async function lookupSummoner(message, summonerName, region, db) {
         return message.reply('❌ Invalid region! Supported: na, euw, eune, kr, jp, br, lan, las, oce, ru, tr');
     }
     
+    const platformId = REGIONS[region];
+    const regionalRoute = REGIONAL_ROUTING[platformId];
+    
     try {
-        // Note: This would require Riot API key - for now it's simulated
+        const loadingMessage = await message.reply('🔍 Looking up summoner data...');
         
-        // Simulated rank data (would come from Riot API)
-        const simulatedRanks = ['IRON', 'BRONZE', 'SILVER', 'GOLD', 'PLATINUM', 'EMERALD', 'DIAMOND'];
-        const randomRank = simulatedRanks[Math.floor(Math.random() * simulatedRanks.length)];
-        const randomDivision = ['IV', 'III', 'II', 'I'][Math.floor(Math.random() * 4)];
-        const randomLP = Math.floor(Math.random() * 100);
-        const winRate = Math.floor(Math.random() * 40 + 40);
+        // Step 1: Get summoner basic info
+        const summonerUrl = `https://${platformId}.api.riotgames.com/lol/summoner/v4/summoners/by-name/${encodeURIComponent(summonerName)}?api_key=${RIOT_API_KEY}`;
+        const summonerResponse = await axios.get(summonerUrl);
+        const summoner = summonerResponse.data;
+        
+        // Step 2: Get ranked info
+        const rankedUrl = `https://${platformId}.api.riotgames.com/lol/league/v4/entries/by-summoner/${summoner.id}?api_key=${RIOT_API_KEY}`;
+        const rankedResponse = await axios.get(rankedUrl);
+        const rankedData = rankedResponse.data;
+        
+        // Step 3: Get recent matches
+        const matchesUrl = `https://${regionalRoute}.api.riotgames.com/lol/match/v5/matches/by-puuid/${summoner.puuid}/ids?start=0&count=10&api_key=${RIOT_API_KEY}`;
+        const matchesResponse = await axios.get(matchesUrl);
+        const matchIds = matchesResponse.data;
+        
+        // Step 4: Get detailed match data for champion stats
+        const recentMatches = [];
+        for (let i = 0; i < Math.min(10, matchIds.length); i++) {
+            try {
+                const matchUrl = `https://${regionalRoute}.api.riotgames.com/lol/match/v5/matches/${matchIds[i]}?api_key=${RIOT_API_KEY}`;
+                const matchResponse = await axios.get(matchUrl);
+                const match = matchResponse.data;
+                
+                // Find the player's participant data
+                const participant = match.info.participants.find(p => p.puuid === summoner.puuid);
+                if (participant) {
+                    recentMatches.push({
+                        championId: participant.championId,
+                        championName: participant.championName,
+                        win: participant.win,
+                        kills: participant.kills,
+                        deaths: participant.deaths,
+                        assists: participant.assists,
+                        gameMode: match.info.gameMode
+                    });
+                }
+            } catch (matchError) {
+                console.log(`Failed to fetch match ${matchIds[i]}:`, matchError.message);
+            }
+        }
+        
+        // Calculate champion stats
+        const championStats = calculateChampionStats(recentMatches);
+        
+        // Find Solo/Duo queue rank
+        const soloRank = rankedData.find(entry => entry.queueType === 'RANKED_SOLO_5x5');
+        const flexRank = rankedData.find(entry => entry.queueType === 'RANKED_FLEX_SR');
         
         const embed = new EmbedBuilder()
             .setTitle(`🏆 ${summonerName}'s League Stats`)
-            .setColor(RANK_COLORS[randomRank] || '#0596aa')
+            .setColor(soloRank ? RANK_COLORS[soloRank.tier] || '#0596aa' : '#0596aa')
+            .setThumbnail(`https://ddragon.leagueoflegends.com/cdn/14.1.1/img/profileicon/${summoner.profileIconId}.png`)
             .addFields(
                 { name: '🎯 Summoner', value: summonerName, inline: true },
                 { name: '🌍 Region', value: region.toUpperCase(), inline: true },
-                { name: '🏅 Current Rank', value: `${randomRank} ${randomDivision}`, inline: true },
-                { name: '⚡ LP', value: `${randomLP} LP`, inline: true },
-                { name: '📊 Win Rate', value: `${winRate}%`, inline: true },
-                { name: '🎮 Games Played', value: `${Math.floor(Math.random() * 200 + 50)}`, inline: true }
-            )
-            .setFooter({ text: '⚠️ Demo data - Real stats require Riot API key' })
-            .setTimestamp();
+                { name: '⭐ Level', value: `${summoner.summonerLevel}`, inline: true }
+            );
         
-        message.reply({ embeds: [embed] });
+        if (soloRank) {
+            const winRate = Math.round((soloRank.wins / (soloRank.wins + soloRank.losses)) * 100);
+            embed.addFields(
+                { name: '🏅 Solo/Duo Rank', value: `${soloRank.tier} ${soloRank.rank}`, inline: true },
+                { name: '⚡ LP', value: `${soloRank.leaguePoints} LP`, inline: true },
+                { name: '📊 Win Rate', value: `${winRate}% (${soloRank.wins}W/${soloRank.losses}L)`, inline: true }
+            );
+        } else {
+            embed.addFields({ name: '🏅 Rank', value: 'Unranked', inline: true });
+        }
+        
+        if (flexRank) {
+            const flexWinRate = Math.round((flexRank.wins / (flexRank.wins + flexRank.losses)) * 100);
+            embed.addFields(
+                { name: '🔄 Flex Rank', value: `${flexRank.tier} ${flexRank.rank} (${flexWinRate}%)`, inline: true }
+            );
+        }
+        
+        // Add recent champions section
+        if (championStats.length > 0) {
+            let champText = '';
+            championStats.slice(0, 3).forEach((champ, index) => {
+                const emoji = ['🥇', '🥈', '🥉'][index];
+                champText += `${emoji} **${champ.name}** - ${champ.winRate}% WR (${champ.wins}W/${champ.losses}L, ${champ.games} games)\n`;
+            });
+            embed.addFields({ name: '🎮 Recent Most Played Champions', value: champText || 'No recent games found', inline: false });
+        }
+        
+        embed.setFooter({ text: `Last updated: ${new Date().toLocaleDateString()}` })
+             .setTimestamp();
+        
+        await loadingMessage.edit({ content: null, embeds: [embed] });
+        
     } catch (error) {
-        console.error('❌ LoL lookup error:', error);
-        message.reply('❌ Failed to lookup summoner. Please check the name and region.');
+        console.error('❌ LoL lookup error:', error.response?.data || error.message);
+        
+        let errorMessage = '❌ Failed to lookup summoner.';
+        if (error.response?.status === 404) {
+            errorMessage = '❌ Summoner not found. Please check the name and region.';
+        } else if (error.response?.status === 403) {
+            errorMessage = '❌ API key expired or invalid.';
+        } else if (error.response?.status === 429) {
+            errorMessage = '❌ Rate limit exceeded. Please try again later.';
+        }
+        
+        message.reply(errorMessage);
     }
 }
 
@@ -95,28 +203,42 @@ async function handleRankCommand(message, args, db) {
                 'This user hasn\'t linked their League account yet.');
         }
         
-        // Simulated rank data (would come from Riot API)
-        const simulatedRanks = ['IRON', 'BRONZE', 'SILVER', 'GOLD', 'PLATINUM', 'EMERALD', 'DIAMOND'];
-        const randomRank = simulatedRanks[Math.floor(Math.random() * simulatedRanks.length)];
-        const randomDivision = ['IV', 'III', 'II', 'I'][Math.floor(Math.random() * 4)];
-        const randomLP = Math.floor(Math.random() * 100);
-        
-        const embed = new EmbedBuilder()
-            .setTitle(`🏆 ${targetUser.username}'s League Rank`)
-            .setColor(RANK_COLORS[randomRank] || '#0596aa')
-            .setThumbnail(targetUser.displayAvatarURL())
-            .addFields(
-                { name: '🎯 Summoner', value: user.summoner_name, inline: true },
-                { name: '🌍 Region', value: user.region.toUpperCase(), inline: true },
-                { name: '🏅 Rank', value: `${randomRank} ${randomDivision}`, inline: true },
-                { name: '⚡ LP', value: `${randomLP} LP`, inline: true },
-                { name: '📊 Win Rate', value: `${Math.floor(Math.random() * 40 + 40)}%`, inline: true },
-                { name: '🔄 Last Updated', value: new Date(user.last_updated).toLocaleDateString(), inline: true }
-            )
-            .setFooter({ text: '⚠️ Demo data - Real rank tracking requires Riot API key' });
-        
-        message.reply({ embeds: [embed] });
+        // Use the lookup function with stored summoner info
+        await lookupSummoner(message, user.summoner_name, user.region, db);
     });
+}
+
+// Helper function to calculate champion statistics
+function calculateChampionStats(matches) {
+    const championMap = new Map();
+    
+    matches.forEach(match => {
+        const key = match.championName;
+        if (!championMap.has(key)) {
+            championMap.set(key, {
+                name: key,
+                wins: 0,
+                losses: 0,
+                games: 0
+            });
+        }
+        
+        const champion = championMap.get(key);
+        champion.games++;
+        if (match.win) {
+            champion.wins++;
+        } else {
+            champion.losses++;
+        }
+    });
+    
+    // Convert to array and calculate win rates
+    return Array.from(championMap.values())
+        .map(champ => ({
+            ...champ,
+            winRate: champ.games > 0 ? Math.round((champ.wins / champ.games) * 100) : 0
+        }))
+        .sort((a, b) => b.games - a.games); // Sort by most played
 }
 
 async function updateAllLolRanks() {
