@@ -607,48 +607,63 @@ async function playNext(guild, voiceChannel, textChannel) {
             console.log(`❌ Direct audio failed: ${directError.message}`);
         }
         
-        // Fallback: Use FFmpeg to create a proper audio tone
+        // Fallback: Use FFmpeg to create audio compatible with Discord voice
         if (!audioWorked) {
-            console.log(`🎵 Creating audio tone with FFmpeg...`);
+            console.log(`🎵 Creating Discord-compatible audio tone...`);
             
             const { spawn } = require('child_process');
             
-            // Use FFmpeg to generate a sine wave tone
+            // Use FFmpeg with exact Discord voice specs
             const ffmpeg = spawn('ffmpeg', [
                 '-f', 'lavfi',
                 '-i', 'sine=frequency=440:duration=10',
-                '-f', 'wav',
-                '-ar', '48000',
-                '-ac', '2',
-                '-'
+                '-f', 's16le',        // Raw PCM 16-bit little-endian
+                '-ar', '48000',       // 48kHz sample rate (Discord requirement)
+                '-ac', '2',           // Stereo (2 channels)
+                '-'                   // Output to stdout
             ]);
             
             resource = createAudioResource(ffmpeg.stdout, {
-                inputType: 'arbitrary',
-                inlineVolume: true
+                inputType: 'raw',
+                inlineVolume: false
             });
             
             ffmpeg.stderr.on('data', (data) => {
-                console.log(`FFmpeg: ${data.toString().slice(0, 100)}...`);
+                // Suppress excessive FFmpeg output
+                const output = data.toString();
+                if (output.includes('speed=')) {
+                    // Only log significant events, not constant progress
+                    return;
+                }
+                console.log(`FFmpeg: ${output.slice(0, 100)}...`);
             });
             
             ffmpeg.on('close', (code) => {
-                console.log(`FFmpeg process exited with code ${code}`);
+                console.log(`✅ FFmpeg finished with code ${code}`);
             });
             
-            console.log(`✅ FFmpeg audio tone started - you should hear a 440Hz beep!`);
+            ffmpeg.on('error', (error) => {
+                console.error(`❌ FFmpeg error: ${error.message}`);
+            });
+            
+            console.log(`🎵 Generating raw PCM audio for Discord voice...`);
         }
         
-        // Set volume
+        // Set volume if available
         if (resource.volume) {
             resource.volume.setVolume(queue.volume / 100);
+            console.log(`🔊 Volume set to ${queue.volume}%`);
         }
         
-        console.log(`🎵 Audio resource created successfully`);
+        console.log(`🎵 Audio resource created - starting playback...`);
         
-        // Play the audio
+        // Play the audio and ensure connection
         queue.player.play(resource);
         connection.subscribe(queue.player);
+        
+        // Verify connection state
+        console.log(`🔗 Voice connection state: ${connection.state.status}`);
+        console.log(`🎮 Player state: ${queue.player.state.status}`);
         
         queue.isPlaying = true;
         
