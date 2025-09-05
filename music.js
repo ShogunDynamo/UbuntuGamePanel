@@ -214,6 +214,11 @@ async function handleVolumeCommand(message, args) {
     
     queue.volume = newVolume;
     
+    // Apply volume to current resource if playing
+    if (queue.player && queue.player.state.resource && queue.player.state.resource.volume) {
+        queue.player.state.resource.volume.setVolume(newVolume / 100);
+    }
+    
     const embed = new EmbedBuilder()
         .setTitle('🔊 Volume Changed')
         .setColor('#3498db')
@@ -416,18 +421,36 @@ async function playNext(guild, voiceChannel, textChannel) {
     }
     
     try {
-        // Create voice connection
-        const connection = joinVoiceChannel({
-            channelId: voiceChannel.id,
-            guildId: guild.id,
-            adapterCreator: guild.voiceAdapterCreator,
-        });
-        
-        queue.connection = connection;
-        
-        // Wait for connection to be ready
-        await entersState(connection, VoiceConnectionStatus.Ready, 30_000);
-        console.log(`🎵 Connected to voice channel: ${voiceChannel.name} in ${guild.name}`);
+        // Create or reuse voice connection
+        let connection = queue.connection;
+        if (!connection || connection.state.status === VoiceConnectionStatus.Destroyed) {
+            connection = joinVoiceChannel({
+                channelId: voiceChannel.id,
+                guildId: guild.id,
+                adapterCreator: guild.voiceAdapterCreator,
+                selfDeaf: false,
+                selfMute: false,
+            });
+            
+            queue.connection = connection;
+            
+            // Handle connection events
+            connection.on(VoiceConnectionStatus.Ready, () => {
+                console.log(`🎵 Connected to voice channel: ${voiceChannel.name} in ${guild.name}`);
+            });
+            
+            connection.on(VoiceConnectionStatus.Disconnected, async () => {
+                try {
+                    await Promise.race([
+                        entersState(connection, VoiceConnectionStatus.Signalling, 5_000),
+                        entersState(connection, VoiceConnectionStatus.Connecting, 5_000),
+                    ]);
+                } catch (error) {
+                    connection.destroy();
+                    queue.connection = null;
+                }
+            });
+        }
         
         // Create audio player if not exists
         if (!queue.player) {
@@ -449,11 +472,23 @@ async function playNext(guild, voiceChannel, textChannel) {
             });
         }
         
-        // Get audio stream
-        const stream = await play.stream(nextTrack.url);
-        const resource = createAudioResource(stream.stream, {
-            inputType: stream.type
+        // Get audio stream with better format handling
+        console.log(`🎵 Getting audio stream for: ${nextTrack.title}`);
+        const stream = await play.stream(nextTrack.url, { 
+            quality: 2 // Use high quality audio
         });
+        
+        const resource = createAudioResource(stream.stream, {
+            inputType: stream.type,
+            inlineVolume: true
+        });
+        
+        // Set volume
+        if (resource.volume) {
+            resource.volume.setVolume(queue.volume / 100);
+        }
+        
+        console.log(`🎵 Audio resource created with type: ${stream.type}`);
         
         // Play the audio
         queue.player.play(resource);
