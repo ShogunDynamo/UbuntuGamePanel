@@ -242,12 +242,12 @@ async function handleHelpCommand(message) {
         .setTitle('🤖 Bot Commands')
         .setColor('#00ff00')
         .addFields(
-            { name: '🛡️ Moderation', value: '`!kick @user reason`\n`!ban @user reason`\n`!mute @user duration`\n`!unmute @user`', inline: true },
-            { name: '🎵 Music', value: '`!play <song>`\n`!stop`\n`!queue`', inline: true },
-            { name: '📊 Polls', value: '`!poll "Question" "Option1" "Option2"`\n`!reactionrole <emoji> <@role>`', inline: true },
-            { name: '⚔️ Cultivation Game', value: '`!cultivate`\n`!breakthrough`\n`!profile`', inline: true },
-            { name: '🎮 League of Legends', value: '`!lol link <summoner> <region>`\n`!rank [@user]`', inline: true },
-            { name: '⚙️ Utility', value: '`!ping`\n`!help`', inline: true }
+            { name: '🛡️ Moderation', value: '`*kick @user reason`\n`*ban @user reason`\n`*mute @user duration`\n`*unmute @user`', inline: true },
+            { name: '🎵 Music', value: '`*play <song>`\n`*stop`\n`*queue`', inline: true },
+            { name: '📊 Polls', value: '`*poll "Question" "Option1" "Option2"`\n`*reactionrole <emoji> <@role>`', inline: true },
+            { name: '⚔️ Cultivation Game', value: '`*cultivate`\n`*breakthrough`\n`*profile`', inline: true },
+            { name: '🎮 League of Legends', value: '`*lol <summoner> <region>`\n`*rank [@user]`', inline: true },
+            { name: '⚙️ Utility', value: '`*ping`\n`*help`', inline: true }
         )
         .setFooter({ text: 'More features coming soon!' });
     
