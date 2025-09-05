@@ -350,9 +350,14 @@ async function handleSpiritualRootCommand(message, db) {
             const root = SPIRITUAL_ROOTS[user.spiritual_root];
             const grade = ROOT_GRADES[user.root_grade];
             
+            // Handle missing root data gracefully
+            if (!root) {
+                return message.reply('❌ Error: Spiritual root data corrupted. Please contact admin.');
+            }
+            
             const embed = new EmbedBuilder()
                 .setTitle('🌟 Your Spiritual Root')
-                .setColor(root.color)
+                .setColor(root.color || '#ffffff')
                 .addFields(
                     { name: '🔮 Root Type', value: root.name, inline: true },
                     { name: '⭐ Grade', value: user.root_grade, inline: true },
