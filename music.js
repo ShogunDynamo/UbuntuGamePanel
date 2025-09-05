@@ -497,45 +497,27 @@ async function playNext(guild, voiceChannel, textChannel) {
         console.log(`🎵 Getting audio stream for: ${nextTrack.title}`);
         console.log(`🎵 Track URL: ${nextTrack.url}`);
         
-        // Try different streaming methods
-        let resource;
-        try {
-            // Method 1: play-dl with different options
-            const playStream = await play.stream(nextTrack.url, { 
-                quality: 1, // Use lower quality first
-                discordPlayerCompatibility: true
-            });
-            
-            resource = createAudioResource(playStream.stream, {
-                inputType: playStream.type,
-                inlineVolume: true
-            });
-            
-            console.log(`✅ play-dl streaming successful`);
-        } catch (streamError) {
-            console.log(`❌ play-dl failed: ${streamError.message}, trying ytdl-core...`);
-            
-            // Method 2: fallback to ytdl-core
-            const ytdl = require('ytdl-core');
-            const ytdlStream = ytdl(nextTrack.url, { 
-                filter: 'audioonly',
-                quality: 'highestaudio',
-                highWaterMark: 1 << 25
-            });
-            
-            resource = createAudioResource(ytdlStream, {
-                inlineVolume: true
-            });
-            
-            console.log(`✅ ytdl-core streaming successful`);
-        }
+        // Use simple, reliable streaming like successful music bots
+        console.log(`🎵 Creating audio stream...`);
+        
+        // Use ytdl-core directly (more reliable than play-dl for Discord bots)
+        const ytdl = require('ytdl-core');
+        const audioStream = ytdl(nextTrack.url, { 
+            filter: 'audioonly',
+            quality: 'lowestaudio', // Use lowest audio for better compatibility
+            format: 'mp4'
+        });
+        
+        const resource = createAudioResource(audioStream, {
+            inlineVolume: true
+        });
         
         // Set volume
         if (resource.volume) {
             resource.volume.setVolume(queue.volume / 100);
         }
         
-        console.log(`🎵 Audio resource created with type: ${stream.type}`);
+        console.log(`🎵 Audio resource created successfully`);
         
         // Play the audio
         queue.player.play(resource);
