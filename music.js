@@ -607,47 +607,57 @@ async function playNext(guild, voiceChannel, textChannel) {
             console.log(`❌ Direct audio failed: ${directError.message}`);
         }
         
-        // Fallback: Use FFmpeg to create audio compatible with Discord voice
+        // Fallback: Create a simple test file that Discord can play
         if (!audioWorked) {
-            console.log(`🎵 Creating Discord-compatible audio tone...`);
+            console.log(`🎵 Creating simple test audio file...`);
             
+            const fs = require('fs');
+            const path = require('path');
             const { spawn } = require('child_process');
             
-            // Use FFmpeg with Discord-compatible audio settings
+            // Create a simple WAV file for testing
+            const audioFile = path.join(__dirname, 'test_audio.wav');
+            
+            // Generate a simple WAV tone file
             const ffmpeg = spawn('ffmpeg', [
                 '-f', 'lavfi',
-                '-i', 'sine=frequency=440:duration=10',
-                '-f', 'opus',         // Use Opus codec (Discord's native format)
-                '-ar', '48000',       // 48kHz sample rate (Discord requirement)  
-                '-ac', '2',           // Stereo (2 channels)
-                '-b:a', '128k',       // Audio bitrate
-                '-'                   // Output to stdout
+                '-i', 'sine=frequency=440:duration=5',
+                '-y',                 // Overwrite output file
+                '-f', 'wav',
+                '-ar', '48000',
+                '-ac', '2',
+                audioFile
             ]);
             
-            resource = createAudioResource(ffmpeg.stdout, {
-                inputType: 'opus',
-                inlineVolume: true
+            ffmpeg.on('close', (code) => {
+                console.log(`✅ Test audio file created with code ${code}`);
+                
+                // Now create audio resource from file
+                if (fs.existsSync(audioFile)) {
+                    resource = createAudioResource(audioFile, {
+                        inlineVolume: true
+                    });
+                    console.log(`🎵 Audio resource created from file`);
+                } else {
+                    console.error(`❌ Test audio file not found`);
+                }
             });
             
             ffmpeg.stderr.on('data', (data) => {
-                // Suppress excessive FFmpeg output
                 const output = data.toString();
-                if (output.includes('speed=')) {
-                    // Only log significant events, not constant progress
-                    return;
+                if (!output.includes('speed=')) {
+                    console.log(`FFmpeg: ${output.slice(0, 100)}...`);
                 }
-                console.log(`FFmpeg: ${output.slice(0, 100)}...`);
-            });
-            
-            ffmpeg.on('close', (code) => {
-                console.log(`✅ FFmpeg finished with code ${code}`);
             });
             
             ffmpeg.on('error', (error) => {
-                console.error(`❌ FFmpeg error: ${error.message}`);
+                console.error(`❌ FFmpeg file creation error: ${error.message}`);
             });
             
-            console.log(`🎵 Generating raw PCM audio for Discord voice...`);
+            // Wait for file creation
+            await new Promise(resolve => {
+                ffmpeg.on('close', resolve);
+            });
         }
         
         // Set volume if available
