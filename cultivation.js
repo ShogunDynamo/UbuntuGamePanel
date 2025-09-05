@@ -61,17 +61,78 @@ async function handleCultivateCommand(message, db) {
             return message.reply('💧 You need at least 20 Qi points to cultivate! Wait for natural regeneration.');
         }
         
-        // Cultivation attempt
-        const success = Math.random() > 0.3; // 70% success rate
+        // Cultivation attempt with manhwa-style encounters
+        const cultivationRoll = Math.random();
         const qiUsed = Math.min(user.qi_points, 20 + Math.floor(user.cultivation_level / 10) * 5);
         
+        // Determine cultivation outcome
+        let encounterType = 'normal';
+        let success = cultivationRoll > 0.3; // Base 70% success
+        
+        // Fortuitous encounters (manhwa style)
+        if (cultivationRoll < 0.001) { // 0.1% - Divine Enlightenment
+            encounterType = 'divine_enlightenment';
+            success = true;
+        } else if (cultivationRoll < 0.005) { // 0.4% - Ancient Inheritance
+            encounterType = 'ancient_inheritance';
+            success = true;
+        } else if (cultivationRoll < 0.015) { // 1.0% - Spiritual Encounter
+            encounterType = 'spiritual_encounter';
+            success = true;
+        } else if (cultivationRoll < 0.05) { // 3.5% - Fortunate Insight
+            encounterType = 'fortunate_insight';
+            success = true;
+        } else if (cultivationRoll < 0.1) { // 5% - Qi Surge
+            encounterType = 'qi_surge';
+            success = true;
+        }
+
         if (success) {
-            const expGained = Math.floor(Math.random() * 10) + 5;
-            const stoneChance = Math.random();
+            let expGained = Math.floor(Math.random() * 10) + 5;
             let stonesGained = 0;
+            let specialReward = null;
+            let encounterMessage = '';
             
-            if (stoneChance < 0.1) stonesGained = 3;
-            else if (stoneChance < 0.3) stonesGained = 1;
+            // Apply encounter bonuses
+            switch (encounterType) {
+                case 'divine_enlightenment':
+                    expGained *= 10;
+                    stonesGained = 100;
+                    specialReward = 'Divine comprehension flooded your mind!';
+                    encounterMessage = '✨ **DIVINE ENLIGHTENMENT** ✨\n*The heavens themselves opened before you, revealing profound truths of the dao!*';
+                    break;
+                case 'ancient_inheritance':
+                    expGained *= 5;
+                    stonesGained = 50;
+                    specialReward = 'You discovered an ancient cultivation technique!';
+                    encounterMessage = '🏛️ **ANCIENT INHERITANCE** 🏛️\n*You stumbled upon the tomb of an ancient cultivator and inherited their legacy!*';
+                    break;
+                case 'spiritual_encounter':
+                    expGained *= 3;
+                    stonesGained = 25;
+                    specialReward = 'A spiritual beast shared its wisdom!';
+                    encounterMessage = '🦋 **SPIRITUAL ENCOUNTER** 🦋\n*A mysterious spiritual creature appeared and granted you its blessing!*';
+                    break;
+                case 'fortunate_insight':
+                    expGained *= 2;
+                    stonesGained = 10;
+                    specialReward = 'You gained sudden insight into cultivation!';
+                    encounterMessage = '💡 **FORTUNATE INSIGHT** 💡\n*A flash of inspiration illuminated your path forward!*';
+                    break;
+                case 'qi_surge':
+                    expGained = Math.floor(expGained * 1.5);
+                    stonesGained = 5;
+                    specialReward = 'Your qi surged with unusual power!';
+                    encounterMessage = '⚡ **QI SURGE** ⚡\n*Your cultivation session was blessed with abundant spiritual energy!*';
+                    break;
+                default:
+                    // Normal success - random stone chance
+                    const stoneChance = Math.random();
+                    if (stoneChance < 0.1) stonesGained = 3;
+                    else if (stoneChance < 0.3) stonesGained = 1;
+                    encounterMessage = '*You steadily absorb spiritual energy from the surrounding heaven and earth...*';
+                    break;
+            }
             
             db.run(`UPDATE cultivation_users 
                     SET qi_points = qi_points - ?, 
@@ -80,38 +141,64 @@ async function handleCultivateCommand(message, db) {
                     WHERE user_id = ?`, 
                    [qiUsed, stonesGained, userId]);
             
+            let embedColor = encounterType === 'divine_enlightenment' ? '#ffd700' : 
+                           encounterType === 'ancient_inheritance' ? '#9370db' :
+                           encounterType === 'spiritual_encounter' ? '#00ced1' :
+                           encounterType === 'fortunate_insight' ? '#ff69b4' : 
+                           encounterType === 'qi_surge' ? '#32cd32' : '#00ff00';
+            
+            let embedTitle = encounterType !== 'normal' ? '🌟 Extraordinary Cultivation!' : '🧘‍♂️ Cultivation Success!';
+            
             const embed = new EmbedBuilder()
-                .setTitle('🧘‍♂️ Cultivation Success!')
-                .setColor('#00ff00')
-                .setDescription(`You successfully cultivated and gained insights into the Dao!`)
+                .setTitle(embedTitle)
+                .setColor(embedColor)
+                .setDescription(encounterMessage)
                 .addFields(
-                    { name: '💫 Experience Gained', value: `${expGained} EXP`, inline: true },
-                    { name: '💧 Qi Used', value: `${qiUsed} points`, inline: true },
-                    { name: '💎 Spiritual Stones', value: stonesGained > 0 ? `+${stonesGained}` : 'None found', inline: true },
+                    { name: '💫 Experience Gained', value: `+${expGained} EXP`, inline: true },
+                    { name: '💧 Qi Consumed', value: `-${qiUsed} points`, inline: true },
+                    { name: '💎 Spiritual Stones', value: `+${stonesGained}`, inline: true },
                     { name: '🏮 Current Realm', value: `${currentRealm.name} (Level ${user.cultivation_level})`, inline: false }
                 );
-            
-            if (stonesGained > 0) {
-                embed.setFooter({ text: 'Rare spiritual stones discovered during cultivation!' });
+                
+            if (specialReward) {
+                embed.addFields({ name: '🎁 Special Reward', value: specialReward, inline: false });
             }
             
+            embed.setFooter({ text: '⏰ Next cultivation available in 15 minutes' });
             message.reply({ embeds: [embed] });
+            
         } else {
+            // Cultivation failed with manhwa-style consequences
+            const failureRoll = Math.random();
+            let failureType = 'minor_setback';
+            let qiLost = Math.floor(qiUsed * 0.5);
+            let failureMessage = '*Your cultivation session was disrupted by wandering thoughts...*';
+            
+            if (failureRoll < 0.02) { // 2% - Qi deviation
+                failureType = 'qi_deviation';
+                qiLost = Math.floor(qiUsed * 0.8);
+                failureMessage = '⚠️ **QI DEVIATION** ⚠️\n*Your qi went berserk! Chaotic energy coursed through your meridians!*';
+            } else if (failureRoll < 0.1) { // 8% - Bottleneck
+                failureType = 'bottleneck';
+                qiLost = Math.floor(qiUsed * 0.3);
+                failureMessage = '🚧 **CULTIVATION BOTTLENECK** 🚧\n*You feel the invisible barrier preventing your advancement...*';
+            }
+            
             db.run(`UPDATE cultivation_users 
                     SET qi_points = qi_points - ?, 
                         last_cultivation = CURRENT_TIMESTAMP
                     WHERE user_id = ?`, 
-                   [Math.floor(qiUsed / 2), userId]);
+                   [qiLost, userId]);
             
             const embed = new EmbedBuilder()
-                .setTitle('💨 Cultivation Failed')
-                .setColor('#ff6600')
-                .setDescription(`Your cultivation session was disrupted by inner demons!`)
+                .setTitle('🌪️ Cultivation Disrupted')
+                .setColor(failureType === 'qi_deviation' ? '#8b0000' : failureType === 'bottleneck' ? '#ff8c00' : '#ff6600')
+                .setDescription(failureMessage)
                 .addFields(
-                    { name: '💧 Qi Lost', value: `${Math.floor(qiUsed / 2)} points`, inline: true },
+                    { name: '💧 Qi Lost', value: `-${qiLost} points`, inline: true },
                     { name: '🏮 Current Realm', value: `${currentRealm.name} (Level ${user.cultivation_level})`, inline: true }
                 )
-                .setFooter({ text: 'Try again after meditation to stabilize your foundation.' });
+                .setFooter({ text: 'Stabilize your foundation before attempting cultivation again.' });
             
             message.reply({ embeds: [embed] });
         }
@@ -320,43 +407,39 @@ const CULTIVATION_SECTS = {
     }
 };
 
-// Cultivation Shop Items
-const SHOP_ITEMS = {
-    // Pills
-    'qi_pill': { name: 'Qi Recovery Pill', type: 'consumable', price: 5, currency: 'stones', effects: { qi_restore: 50 }, description: 'Restores 50 Qi points instantly' },
-    'breakthrough_pill': { name: 'Breakthrough Pill', type: 'consumable', price: 20, currency: 'stones', effects: { breakthrough_chance: 0.2 }, description: 'Increases breakthrough success chance by 20%' },
-    'foundation_pill': { name: 'Foundation Strengthening Pill', type: 'consumable', price: 50, currency: 'stones', effects: { foundation_boost: 1.5 }, description: 'Strengthens cultivation foundation permanently' },
-    
-    // Artifacts
-    'meditation_mat': { name: 'Spiritual Meditation Mat', type: 'artifact', price: 100, currency: 'stones', effects: { cultivation_speed: 1.3 }, description: 'Increases cultivation efficiency by 30%' },
-    'qi_crystal': { name: 'Qi Gathering Crystal', type: 'artifact', price: 200, currency: 'stones', effects: { qi_capacity: 1.5 }, description: 'Increases maximum Qi capacity by 50%' },
-    'void_pendant': { name: 'Void Pendant', type: 'artifact', price: 1000, currency: 'stones', effects: { void_mastery: 1.8 }, description: 'Legendary artifact enhancing void cultivation' },
-    
-    // Techniques
-    'swift_cultivation': { name: 'Swift Cultivation Technique', type: 'technique', price: 300, currency: 'stones', effects: { speed_bonus: 1.4 }, description: 'Advanced technique for faster cultivation' },
-    'iron_body': { name: 'Iron Body Method', type: 'technique', price: 250, currency: 'stones', effects: { defense: 1.6 }, description: 'Body strengthening technique for better defense' },
-    
-    // New Pills
-    'spirit_pill': { name: 'Spirit Enhancement Pill', type: 'consumable', price: 15, currency: 'stones', effects: { qi_restore: 100 }, description: 'Restores 100 Qi points instantly' },
-    'cultivation_pill': { name: 'Cultivation Acceleration Pill', type: 'consumable', price: 35, currency: 'stones', effects: { exp_boost: 1.5 }, description: 'Increases cultivation experience by 50%' },
-    'barrier_pill': { name: 'Barrier Breaking Pill', type: 'consumable', price: 75, currency: 'stones', effects: { breakthrough_chance: 0.3 }, description: 'Increases breakthrough success by 30%' },
-    'soul_pill': { name: 'Soul Strengthening Pill', type: 'consumable', price: 150, currency: 'stones', effects: { soul_power: 1.8 }, description: 'Permanently increases soul power' },
-    
-    // New Artifacts
-    'spirit_sword': { name: 'Ethereal Spirit Sword', type: 'artifact', price: 500, currency: 'stones', effects: { attack_power: 2.0 }, description: 'Ancient sword that channels spiritual energy' },
-    'cultivation_robe': { name: 'Heavenly Cultivation Robe', type: 'artifact', price: 400, currency: 'stones', effects: { qi_efficiency: 1.6 }, description: 'Robes worn by ancient cultivators' },
-    'spirit_ring': { name: 'Ring of Endless Qi', type: 'artifact', price: 800, currency: 'stones', effects: { qi_regeneration: 2.5 }, description: 'Legendary ring that endlessly generates Qi' },
-    'phoenix_feather': { name: 'Phoenix Rebirth Feather', type: 'artifact', price: 1500, currency: 'stones', effects: { rebirth_protection: 1 }, description: 'Prevents cultivation level loss on failure' },
-    
-    // New Techniques
-    'dragon_fist': { name: 'Nine Dragons Fist Technique', type: 'technique', price: 600, currency: 'stones', effects: { combat_power: 2.2 }, description: 'Legendary fighting technique of the dragon clan' },
-    'void_step': { name: 'Void Step Movement Art', type: 'technique', price: 450, currency: 'stones', effects: { agility: 2.0 }, description: 'Movement technique that bends space itself' },
-    'heaven_cultivation': { name: 'Heavenly Dao Cultivation Manual', type: 'technique', price: 1200, currency: 'stones', effects: { enlightenment: 3.0 }, description: 'Supreme cultivation manual containing heavenly secrets' },
-    
-    // Rare Items
-    'immortal_essence': { name: 'Drop of Immortal Essence', type: 'consumable', price: 2000, currency: 'stones', effects: { instant_breakthrough: 1 }, description: 'Guarantees next breakthrough attempt' },
-    'world_tree_fruit': { name: 'World Tree Sacred Fruit', type: 'consumable', price: 5000, currency: 'stones', effects: { realm_skip: 1 }, description: 'Allows skipping to next major realm instantly' }
+// Cultivation Shop Items - Organized by type
+const PILL_SHOP = {
+    'qi_pill': { name: '🔵 Qi Recovery Pill', rank: 'Common', price: 5, currency: 'stones', effects: { qi_restore: 50 }, description: '• Restores 50 Qi points instantly\n• Essential for continuous cultivation' },
+    'breakthrough_pill': { name: '🟡 Breakthrough Pill', rank: 'Rare', price: 20, currency: 'stones', effects: { breakthrough_chance: 0.2 }, description: '• Increases breakthrough success by 20%\n• Refined by ancient alchemists' },
+    'foundation_pill': { name: '🟠 Foundation Strengthening Pill', rank: 'Epic', price: 50, currency: 'stones', effects: { foundation_boost: 1.5 }, description: '• Strengthens cultivation foundation permanently\n• Made from thousand-year spirit herbs' },
+    'meditation_mat': { name: '🔷 Spiritual Meditation Mat', rank: 'Rare', price: 100, currency: 'stones', effects: { cultivation_speed: 1.3 }, description: '• Increases cultivation efficiency by 30%\n• Woven from thousand-year silk worms' },
+    'qi_crystal': { name: '💎 Qi Gathering Crystal', rank: 'Epic', price: 200, currency: 'stones', effects: { qi_capacity: 1.5 }, description: '• Increases maximum Qi capacity by 50%\n• Naturally formed in ancient spirit veins' },
+    'void_pendant': { name: '🌌 Void Pendant', rank: 'Legendary', price: 1000, currency: 'stones', effects: { void_mastery: 1.8 }, description: '• Legendary artifact enhancing void cultivation\n• Contains fragments of primordial void' },
+    'swift_cultivation': { name: '🌪️ Swift Cultivation Technique', rank: 'Rare', price: 300, currency: 'stones', effects: { speed_bonus: 1.4 }, description: '• Advanced technique for faster cultivation\n• Based on wind element principles' },
+    'iron_body': { name: '🛡️ Iron Body Method', rank: 'Rare', price: 250, currency: 'stones', effects: { defense: 1.6 }, description: '• Body strengthening technique\n• Hardens skin like divine metal' },
+    'spirit_pill': { name: '🔵 Spirit Enhancement Pill', rank: 'Common', price: 15, currency: 'stones', effects: { qi_restore: 100 }, description: '• Restores 100 Qi points instantly\n• Enhanced version of basic recovery pill' },
+    'cultivation_pill': { name: '🟡 Cultivation Acceleration Pill', rank: 'Rare', price: 35, currency: 'stones', effects: { exp_boost: 1.5 }, description: '• Increases cultivation experience by 50%\n• Condensed from pure spiritual essence' },
+    'barrier_pill': { name: '🟠 Barrier Breaking Pill', rank: 'Epic', price: 75, currency: 'stones', effects: { breakthrough_chance: 0.3 }, description: '• Increases breakthrough success by 30%\n• Shatters bottlenecks like morning frost' },
+    'soul_pill': { name: '🟣 Soul Strengthening Pill', rank: 'Legendary', price: 150, currency: 'stones', effects: { soul_power: 1.8 }, description: '• Permanently increases soul power\n• Forged in the depths of the soul realm' },
+    'immortal_essence': { name: '✨ Drop of Immortal Essence', rank: 'Mythic', price: 2000, currency: 'stones', effects: { instant_breakthrough: 1 }, description: '• Guarantees next breakthrough attempt\n• A single drop contains eons of cultivation' }
 };
+
+const ARTIFACT_SHOP = {
+    'spirit_sword': { name: '⚔️ Ethereal Spirit Sword', rank: 'Epic', price: 500, currency: 'stones', effects: { attack_power: 2.0 }, description: '• Ancient sword that channels spiritual energy\n• Forged in celestial flames' },
+    'cultivation_robe': { name: '👘 Heavenly Cultivation Robe', rank: 'Epic', price: 400, currency: 'stones', effects: { qi_efficiency: 1.6 }, description: '• Robes worn by ancient cultivators\n• Enhances qi flow through meridians' },
+    'spirit_ring': { name: '💍 Ring of Endless Qi', rank: 'Legendary', price: 800, currency: 'stones', effects: { qi_regeneration: 2.5 }, description: '• Legendary ring that endlessly generates Qi\n• Contains a micro spirit vein' },
+    'phoenix_feather': { name: '🪶 Phoenix Rebirth Feather', rank: 'Mythic', price: 1500, currency: 'stones', effects: { rebirth_protection: 1 }, description: '• Prevents cultivation level loss on failure\n• Blessed by the immortal phoenix' }
+};
+
+const TECHNIQUE_SHOP = {
+    'dragon_fist': { name: '🐉 Nine Dragons Fist Technique', rank: 'Legendary', price: 600, currency: 'stones', effects: { combat_power: 2.2 }, description: '• Legendary fighting technique of the dragon clan\n• Each strike carries draconic might' },
+    'void_step': { name: '👤 Void Step Movement Art', rank: 'Epic', price: 450, currency: 'stones', effects: { agility: 2.0 }, description: '• Movement technique that bends space\n• Step through dimensions like shadows' },
+    'heaven_cultivation': { name: '📜 Heavenly Dao Cultivation Manual', rank: 'Mythic', price: 1200, currency: 'stones', effects: { enlightenment: 3.0 }, description: '• Supreme cultivation manual\n• Contains secrets of the heavenly dao' },
+    'world_tree_fruit': { name: '🌳 World Tree Sacred Fruit', rank: 'Divine', price: 5000, currency: 'stones', effects: { realm_skip: 1 }, description: '• Allows skipping to next major realm\n• Bears fruit once every thousand years' }
+};
+
+// Combined shop for backward compatibility
+const SHOP_ITEMS = { ...PILL_SHOP, ...ARTIFACT_SHOP, ...TECHNIQUE_SHOP };
 
 // Spiritual Root Assignment
 async function handleSpiritualRootCommand(message, db) {
@@ -521,29 +604,38 @@ async function handleShopCommand(message, args, db) {
     const userId = message.author.id;
     
     if (!args.length) {
+        // Show main shop selection with reactions
         const embed = new EmbedBuilder()
-            .setTitle('🏪 Cultivation Shop')
-            .setColor('#FFD700')
-            .setDescription('Welcome to the Immortal Merchant\'s shop!')
-            .setFooter({ text: 'Use `*shop buy <item_id>` to purchase items' });
+            .setTitle('🏯 Sacred Cultivation Pavilion')
+            .setColor('#ffd700')
+            .setDescription('*The ancient pavilion stands majestically, its three floors each containing different treasures...*\n\n**Choose your destination:**')
+            .addFields(
+                { name: '💊 Pill Pavilion', value: '• Medicinal pills and elixirs\n• Recovery and enhancement items\n• React with 💊 to enter', inline: true },
+                { name: '⚔️ Artifact Hall', value: '• Spiritual weapons and tools\n• Cultivation aids and accessories\n• React with ⚔️ to enter', inline: true },
+                { name: '📜 Technique Vault', value: '• Ancient cultivation methods\n• Combat and movement arts\n• React with 📜 to enter', inline: true }
+            )
+            .setFooter({ text: 'React below to browse different shops, or use *shop buy <item> to purchase directly' });
+            
+        const shopMessage = await message.reply({ embeds: [embed] });
+        await shopMessage.react('💊');
+        await shopMessage.react('⚔️');
+        await shopMessage.react('📜');
         
-        const categories = {
-            'Pills': Object.entries(SHOP_ITEMS).filter(([id, item]) => item.type === 'consumable'),
-            'Artifacts': Object.entries(SHOP_ITEMS).filter(([id, item]) => item.type === 'artifact'),
-            'Techniques': Object.entries(SHOP_ITEMS).filter(([id, item]) => item.type === 'technique')
+        const filter = (reaction, user) => {
+            return ['💊', '⚔️', '📜'].includes(reaction.emoji.name) && user.id === message.author.id;
         };
         
-        for (const [category, items] of Object.entries(categories)) {
-            let itemText = '';
-            for (const [id, item] of items) {
-                itemText += `\`${id}\` - ${item.name} (${item.price} ${item.currency})\n`;
-            }
-            if (itemText) {
-                embed.addFields({ name: `💊 ${category}`, value: itemText, inline: false });
-            }
-        }
+        shopMessage.createReactionCollector({ filter, time: 60000, max: 1 })
+            .on('collect', (reaction) => {
+                const shopType = reaction.emoji.name === '💊' ? 'pills' : 
+                               reaction.emoji.name === '⚔️' ? 'artifacts' : 'techniques';
+                showShopCategory(message, shopType, db);
+            })
+            .on('end', () => {
+                shopMessage.reactions.removeAll().catch(() => {});
+            });
         
-        return message.reply({ embeds: [embed] });
+        return;
     }
     
     const subcommand = args[0].toLowerCase();
@@ -591,6 +683,49 @@ async function handleShopCommand(message, args, db) {
     }
 }
 
+// Show specific shop category
+async function showShopCategory(message, category, db) {
+    const shopData = {
+        'pills': { title: '💊 Pill Pavilion', items: PILL_SHOP, color: '#ff69b4', desc: '*Rows of jade bottles line the shelves, each containing precious medicinal pills...*' },
+        'artifacts': { title: '⚔️ Artifact Hall', items: ARTIFACT_SHOP, color: '#4169e1', desc: '*Ancient weapons and mystical artifacts radiate spiritual energy...*' },
+        'techniques': { title: '📜 Technique Vault', items: TECHNIQUE_SHOP, color: '#9370db', desc: '*Sacred scrolls contain the wisdom of countless generations of cultivators...*' }
+    };
+    
+    const shop = shopData[category];
+    if (!shop) return;
+    
+    const embed = new EmbedBuilder()
+        .setTitle(shop.title)
+        .setColor(shop.color)
+        .setDescription(shop.desc + '\n\n**Available Items:**\n');
+    
+    let itemList = '';
+    for (const [id, item] of Object.entries(shop.items)) {
+        const rankEmoji = {
+            'Common': '🔵', 'Rare': '🟡', 'Epic': '🟠', 
+            'Legendary': '🟣', 'Mythic': '⚫', 'Divine': '⚪'
+        }[item.rank] || '⚪';
+        
+        itemList += `${rankEmoji} **${item.name}**\n${item.description}\n**Price:** ${item.price} 💎 Stones | **ID:** \`${id}\`\n\n`;
+    }
+    
+    embed.setDescription(embed.data.description + itemList);
+    embed.setFooter({ text: `Use *shop buy <item_id> to purchase | React 🔙 to return to main shop` });
+    
+    const categoryMessage = await message.reply({ embeds: [embed] });
+    await categoryMessage.react('🔙');
+    
+    const filter = (reaction, user) => reaction.emoji.name === '🔙' && user.id === message.author.id;
+    
+    categoryMessage.createReactionCollector({ filter, time: 60000, max: 1 })
+        .on('collect', () => {
+            handleShopCommand(message, [], db);
+        })
+        .on('end', () => {
+            categoryMessage.reactions.removeAll().catch(() => {});
+        });
+}
+
 module.exports = {
     handleCultivateCommand,
     handleBreakthroughCommand,
@@ -598,9 +733,13 @@ module.exports = {
     handleSpiritualRootCommand,
     handleSectCommand,
     handleShopCommand,
+    showShopCategory,
     getCurrentRealm,
     CULTIVATION_REALMS,
     SPIRITUAL_ROOTS,
     CULTIVATION_SECTS,
-    SHOP_ITEMS
+    SHOP_ITEMS,
+    PILL_SHOP,
+    ARTIFACT_SHOP,
+    TECHNIQUE_SHOP
 };
