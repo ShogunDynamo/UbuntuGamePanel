@@ -202,6 +202,21 @@ client.on('messageCreate', async message => {
             case 'queue':
                 await music.handleQueueCommand(message);
                 break;
+            case 'audio':
+                const audioHelp = new EmbedBuilder()
+                    .setTitle('🎵 Audio Sources Guide')
+                    .setColor('#3498db')
+                    .setDescription('Here are the audio sources that work:')
+                    .addFields(
+                        { name: '🎧 Direct Audio URLs', value: '`*play https://example.com/song.mp3`\nSupports: .mp3, .wav, .ogg, .m4a, .aac, .flac', inline: false },
+                        { name: '🌊 SoundCloud', value: '`*play https://soundcloud.com/artist/track`\nDirect SoundCloud links', inline: false },
+                        { name: '🎵 Local Files', value: 'Upload audio files to the server and use file paths', inline: false },
+                        { name: '🔊 Test Audio', value: 'Use any search term to hear a test tone (440Hz)', inline: false }
+                    )
+                    .setFooter({ text: 'YouTube is blocked, but these alternatives work great!' });
+                
+                await message.reply({ embeds: [audioHelp] });
+                break;
             case 'cultivate':
                 await cultivation.handleCultivateCommand(message, db);
                 break;

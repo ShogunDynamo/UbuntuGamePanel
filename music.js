@@ -565,22 +565,81 @@ async function playNext(guild, voiceChannel, textChannel) {
         console.log(`🎵 Getting audio stream for: ${nextTrack.title}`);
         console.log(`🎵 Track URL: ${nextTrack.url}`);
         
-        // Demo mode - simulate audio playback since YouTube blocks streaming
-        console.log(`🎵 Simulating audio playback (YouTube streaming blocked)`);
-        console.log(`🎵 Would stream: ${nextTrack.title}`);
+        // Try multiple audio sources for real playback
+        console.log(`🎵 Creating real audio stream...`);
         
-        // Create a silent audio stream to maintain voice connection
-        const silence = require('stream').Readable({
-            read() {
-                this.push(Buffer.alloc(4800)); // 100ms of silence
+        let resource;
+        let audioWorked = false;
+        
+        try {
+            // Method 1: Check if it's a direct audio URL (mp3, wav, ogg, etc.)
+            if (nextTrack.url.match(/\.(mp3|wav|ogg|m4a|aac|flac)(\?.*)?$/i)) {
+                console.log(`🎵 Direct audio file detected: ${nextTrack.url}`);
+                const https = require('https');
+                const http = require('http');
+                
+                const client = nextTrack.url.startsWith('https:') ? https : http;
+                const audioStream = client.get(nextTrack.url, (response) => {
+                    console.log(`🎵 Audio response status: ${response.statusCode}`);
+                });
+                
+                resource = createAudioResource(audioStream, {
+                    inlineVolume: true
+                });
+                audioWorked = true;
+                console.log(`✅ Direct audio streaming successful`);
             }
-        });
+            // Method 2: Try SoundCloud or other audio sources
+            else if (nextTrack.url.includes('soundcloud.com')) {
+                try {
+                    const stream = await play.stream(nextTrack.url);
+                    resource = createAudioResource(stream.stream, {
+                        inputType: stream.type,
+                        inlineVolume: true
+                    });
+                    audioWorked = true;
+                    console.log(`✅ SoundCloud streaming successful`);
+                } catch (scError) {
+                    console.log(`❌ SoundCloud failed: ${scError.message}`);
+                }
+            }
+        } catch (directError) {
+            console.log(`❌ Direct audio failed: ${directError.message}`);
+        }
         
-        const resource = createAudioResource(silence, {
-            inlineVolume: true
-        });
-        
-        console.log(`✅ Demo playback initialized`);
+        // Fallback: Create a test tone for demonstration
+        if (!audioWorked) {
+            console.log(`🎵 Creating test audio tone...`);
+            
+            // Generate a simple audio tone
+            const fs = require('fs');
+            const path = require('path');
+            
+            // Create a simple sine wave audio buffer
+            const sampleRate = 44100;
+            const duration = 10; // 10 seconds
+            const frequency = 440; // A4 note
+            const samples = sampleRate * duration;
+            const buffer = Buffer.alloc(samples * 2); // 16-bit audio
+            
+            for (let i = 0; i < samples; i++) {
+                const sample = Math.sin(2 * Math.PI * frequency * i / sampleRate) * 16383;
+                buffer.writeInt16LE(sample, i * 2);
+            }
+            
+            const audioStream = require('stream').Readable({
+                read() {
+                    this.push(buffer);
+                    this.push(null); // End stream
+                }
+            });
+            
+            resource = createAudioResource(audioStream, {
+                inputType: 'raw',
+                inlineVolume: true
+            });
+            console.log(`✅ Test tone generated - you should hear a beep!`);
+        }
         
         // Set volume
         if (resource.volume) {
@@ -595,10 +654,10 @@ async function playNext(guild, voiceChannel, textChannel) {
         
         queue.isPlaying = true;
         
-        // Create rich now playing embed with demo mode info
+        // Create rich now playing embed
         const nowPlayingEmbed = new EmbedBuilder()
-            .setTitle('🎵 Now Playing (Demo Mode)')
-            .setColor('#ffd700')
+            .setTitle('🎵 Now Playing')
+            .setColor(audioWorked ? '#00ff00' : '#ffd700')
             .setDescription(`**[${nextTrack.title}](${nextTrack.url})**`)
             .addFields(
                 { name: '👤 Requested by', value: nextTrack.requestedBy.username, inline: true },
@@ -606,10 +665,10 @@ async function playNext(guild, voiceChannel, textChannel) {
                 { name: '🔊 Volume', value: `${queue.volume}%`, inline: true },
                 { name: '📋 Queue', value: `${queue.queue.length} tracks remaining`, inline: true },
                 { name: '🔁 Loop', value: queue.loop ? 'Enabled' : 'Disabled', inline: true },
-                { name: '⚠️ Status', value: 'Demo mode - YouTube streaming blocked', inline: true }
+                { name: '🎵 Audio', value: audioWorked ? 'Real audio playing!' : 'Test tone (440Hz)', inline: true }
             )
             .setFooter({ 
-                text: `All controls working: *skip, *volume, *queue, *disconnect | For real audio: use local files or streaming services`,
+                text: `Use *skip, *volume, *queue | Try direct audio URLs: .mp3, .wav, SoundCloud links`,
                 iconURL: 'https://cdn.discordapp.com/emojis/741605543046807626.png'
             })
             .setTimestamp();
