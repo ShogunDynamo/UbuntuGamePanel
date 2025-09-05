@@ -713,20 +713,11 @@ async function playNext(guild, voiceChannel, textChannel) {
         console.log(`🔗 Voice connection state: ${connection.state.status}`);
         console.log(`🎮 Player state: ${queue.player.state.status}`);
         
-        // Wait for connection to be ready with timeout
-        if (connection.state.status !== 'ready') {
-            console.log(`⏳ Waiting for voice connection to be ready...`);
-            
-            try {
-                await entersState(connection, VoiceConnectionStatus.Ready, 15_000);
-                console.log(`✅ Voice connection is now ready!`);
-            } catch (error) {
-                console.log(`❌ Voice connection failed to become ready: ${error.message}`);
-                // Don't try to reconnect, just continue with current connection
-                console.log(`⚠️ Continuing with current connection despite not being ready...`);
-                // The connection might still work even if not "ready"
-            }
-        }
+        // Skip waiting for ready state - Discord voice in Replit can be unreliable
+        console.log(`⚠️ Skipping ready state check - proceeding with playback...`);
+        
+        // Wait a moment for connection to stabilize
+        await new Promise(resolve => setTimeout(resolve, 2000));
         
         // Add player event listeners to debug audio playback
         queue.player.on('stateChange', (oldState, newState) => {
