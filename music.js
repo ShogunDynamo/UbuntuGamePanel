@@ -713,15 +713,36 @@ async function playNext(guild, voiceChannel, textChannel) {
         console.log(`🔗 Voice connection state: ${connection.state.status}`);
         console.log(`🎮 Player state: ${queue.player.state.status}`);
         
-        // Ensure connection is ready before playing
+        // Wait for connection to be ready with timeout
         if (connection.state.status !== 'ready') {
             console.log(`⏳ Waiting for voice connection to be ready...`);
-            connection.on('stateChange', (oldState, newState) => {
-                console.log(`🔗 Connection state: ${oldState.status} -> ${newState.status}`);
-                if (newState.status === 'ready') {
-                    console.log(`✅ Voice connection is ready!`);
+            
+            try {
+                await entersState(connection, VoiceConnectionStatus.Ready, 15_000);
+                console.log(`✅ Voice connection is now ready!`);
+            } catch (error) {
+                console.log(`❌ Voice connection failed to become ready: ${error.message}`);
+                // Try to reconnect
+                connection.destroy();
+                
+                // Create new connection
+                const newConnection = joinVoiceChannel({
+                    channelId: voiceChannel.id,
+                    guildId: guild.id,
+                    adapterCreator: guild.voiceAdapterCreator,
+                });
+                
+                queue.connection = newConnection;
+                console.log(`🔄 Reconnecting to voice channel...`);
+                
+                try {
+                    await entersState(newConnection, VoiceConnectionStatus.Ready, 10_000);
+                    console.log(`✅ Reconnection successful!`);
+                } catch (reconnectError) {
+                    console.error(`❌ Reconnection failed: ${reconnectError.message}`);
+                    return message.reply('❌ Failed to connect to voice channel. Please try again.');
                 }
-            });
+            }
         }
         
         // Add player event listeners to debug audio playback
