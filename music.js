@@ -98,20 +98,30 @@ async function handlePlayCommand(message, args) {
         if (play.yt_validate(query) === 'video') {
             trackInfo = await play.video_info(query);
         } else {
-            const searchResult = await play.search(query, { limit: 1 });
+            const searchResult = await play.search(query, { 
+                limit: 1,
+                source: { youtube: "video" }
+            });
             if (searchResult.length === 0) {
                 return message.reply('❌ No results found for that search!');
             }
             trackInfo = searchResult[0];
         }
         
+        // Validate track info
+        if (!trackInfo || !trackInfo.url) {
+            return message.reply('❌ Could not get valid track information!');
+        }
+        
         const track = {
-            title: trackInfo.title,
+            title: trackInfo.title || 'Unknown Title',
             url: trackInfo.url,
-            duration: trackInfo.durationInSec,
-            thumbnail: trackInfo.thumbnails[0]?.url,
+            duration: trackInfo.durationInSec || 0,
+            thumbnail: trackInfo.thumbnails && trackInfo.thumbnails[0] ? trackInfo.thumbnails[0].url : null,
             requestedBy: message.author
         };
+        
+        console.log(`🎵 Track info: ${track.title} - URL: ${track.url}`);
         
         queue.add(track);
         
@@ -472,11 +482,24 @@ async function playNext(guild, voiceChannel, textChannel) {
             });
         }
         
+        // Validate URL before streaming
+        if (!nextTrack.url || nextTrack.url === 'undefined') {
+            console.log('❌ Invalid track URL, skipping...');
+            queue.isPlaying = false;
+            return;
+        }
+        
         // Get audio stream with better format handling
         console.log(`🎵 Getting audio stream for: ${nextTrack.title}`);
+        console.log(`🎵 Track URL: ${nextTrack.url}`);
+        
         const stream = await play.stream(nextTrack.url, { 
             quality: 2 // Use high quality audio
         });
+        
+        if (!stream || !stream.stream) {
+            throw new Error('Failed to create audio stream');
+        }
         
         const resource = createAudioResource(stream.stream, {
             inputType: stream.type,
