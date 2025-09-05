@@ -30,56 +30,57 @@ const RANK_COLORS = {
 };
 
 async function handleLolCommand(message, args, db) {
-    if (args.length < 3) {
+    if (args.length < 2) {
         const embed = new EmbedBuilder()
-            .setTitle('🎮 League of Legends Commands')
+            .setTitle('🎮 League of Legends Lookup')
             .setColor('#0596aa')
             .addFields(
-                { name: 'Link Account', value: '`!lol link <summoner_name> <region>`', inline: false },
-                { name: 'View Rank', value: '`!rank [@user]`', inline: false },
-                { name: 'Supported Regions', value: 'na, euw, eune, kr, jp, br, lan, las, oce, ru, tr', inline: false }
+                { name: 'Check Rank', value: '`*lol <summoner_name> <region>`', inline: false },
+                { name: 'Supported Regions', value: 'na, euw, eune, kr, jp, br, lan, las, oce, ru, tr', inline: false },
+                { name: 'Example', value: '`*lol Faker kr`', inline: false }
             );
         return message.reply({ embeds: [embed] });
     }
     
-    const subcommand = args[0].toLowerCase();
+    const summonerName = args[0];
+    const region = args[1].toLowerCase();
     
-    if (subcommand === 'link') {
-        await linkSummonerAccount(message, args, db);
-    } else {
-        message.reply('❌ Unknown command! Use `!lol` to see available commands.');
-    }
+    await lookupSummoner(message, summonerName, region, db);
 }
 
-async function linkSummonerAccount(message, args, db) {
-    const summonerName = args[1];
-    const region = args[2].toLowerCase();
-    
+async function lookupSummoner(message, summonerName, region, db) {
     if (!REGIONS[region]) {
         return message.reply('❌ Invalid region! Supported: na, euw, eune, kr, jp, br, lan, las, oce, ru, tr');
     }
     
     try {
         // Note: This would require Riot API key - for now it's simulated
-        const embed = new EmbedBuilder()
-            .setTitle('🎮 Account Linked Successfully!')
-            .setColor('#00ff00')
-            .addFields(
-                { name: 'Summoner', value: summonerName, inline: true },
-                { name: 'Region', value: region.toUpperCase(), inline: true }
-            )
-            .setDescription('⚠️ **Demo Mode**: Riot API integration will be added with proper API key')
-            .setFooter({ text: 'Rank tracking will update automatically every 6 hours' });
         
-        // Store in database
-        db.run(`INSERT OR REPLACE INTO lol_users (user_id, summoner_name, region, last_updated) 
-                VALUES (?, ?, ?, CURRENT_TIMESTAMP)`, 
-               [message.author.id, summonerName, region]);
+        // Simulated rank data (would come from Riot API)
+        const simulatedRanks = ['IRON', 'BRONZE', 'SILVER', 'GOLD', 'PLATINUM', 'EMERALD', 'DIAMOND'];
+        const randomRank = simulatedRanks[Math.floor(Math.random() * simulatedRanks.length)];
+        const randomDivision = ['IV', 'III', 'II', 'I'][Math.floor(Math.random() * 4)];
+        const randomLP = Math.floor(Math.random() * 100);
+        const winRate = Math.floor(Math.random() * 40 + 40);
+        
+        const embed = new EmbedBuilder()
+            .setTitle(`🏆 ${summonerName}'s League Stats`)
+            .setColor(RANK_COLORS[randomRank] || '#0596aa')
+            .addFields(
+                { name: '🎯 Summoner', value: summonerName, inline: true },
+                { name: '🌍 Region', value: region.toUpperCase(), inline: true },
+                { name: '🏅 Current Rank', value: `${randomRank} ${randomDivision}`, inline: true },
+                { name: '⚡ LP', value: `${randomLP} LP`, inline: true },
+                { name: '📊 Win Rate', value: `${winRate}%`, inline: true },
+                { name: '🎮 Games Played', value: `${Math.floor(Math.random() * 200 + 50)}`, inline: true }
+            )
+            .setFooter({ text: '⚠️ Demo data - Real stats require Riot API key' })
+            .setTimestamp();
         
         message.reply({ embeds: [embed] });
     } catch (error) {
-        console.error('❌ LoL API error:', error);
-        message.reply('❌ Failed to link account. Please try again later.');
+        console.error('❌ LoL lookup error:', error);
+        message.reply('❌ Failed to lookup summoner. Please check the name and region.');
     }
 }
 
