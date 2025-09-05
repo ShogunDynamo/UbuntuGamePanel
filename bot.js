@@ -91,7 +91,7 @@ client.once('ready', () => {
     console.log(`📊 Serving ${client.guilds.cache.size} servers`);
     
     // Set bot status
-    client.user.setActivity('Cultivating spiritual energy | !help', { type: 'PLAYING' });
+    client.user.setActivity('Cultivating spiritual energy | *help', { type: 'PLAYING' });
     
     // Start background tasks
     startBackgroundTasks();
@@ -112,7 +112,7 @@ client.on('messageCreate', async message => {
            [message.author.id, message.author.username]);
     
     // Command handling
-    const prefix = '!';
+    const prefix = '*';
     if (!message.content.startsWith(prefix)) return;
     
     const args = message.content.slice(prefix.length).trim().split(/ +/);
