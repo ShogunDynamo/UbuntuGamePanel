@@ -50,7 +50,7 @@ async function handleCultivateCommand(message, db) {
         const currentRealm = getCurrentRealm(user.cultivation_level);
         const now = Date.now();
         const lastCultivation = new Date(user.last_cultivation).getTime();
-        const cooldown = 1800000; // 30 minutes
+        const cooldown = 900000; // 15 minutes
         
         if (lastCultivation && (now - lastCultivation) < cooldown) {
             const timeLeft = Math.ceil((cooldown - (now - lastCultivation)) / 60000);
@@ -334,7 +334,28 @@ const SHOP_ITEMS = {
     
     // Techniques
     'swift_cultivation': { name: 'Swift Cultivation Technique', type: 'technique', price: 300, currency: 'stones', effects: { speed_bonus: 1.4 }, description: 'Advanced technique for faster cultivation' },
-    'iron_body': { name: 'Iron Body Method', type: 'technique', price: 250, currency: 'stones', effects: { defense: 1.6 }, description: 'Body strengthening technique for better defense' }
+    'iron_body': { name: 'Iron Body Method', type: 'technique', price: 250, currency: 'stones', effects: { defense: 1.6 }, description: 'Body strengthening technique for better defense' },
+    
+    // New Pills
+    'spirit_pill': { name: 'Spirit Enhancement Pill', type: 'consumable', price: 15, currency: 'stones', effects: { qi_restore: 100 }, description: 'Restores 100 Qi points instantly' },
+    'cultivation_pill': { name: 'Cultivation Acceleration Pill', type: 'consumable', price: 35, currency: 'stones', effects: { exp_boost: 1.5 }, description: 'Increases cultivation experience by 50%' },
+    'barrier_pill': { name: 'Barrier Breaking Pill', type: 'consumable', price: 75, currency: 'stones', effects: { breakthrough_chance: 0.3 }, description: 'Increases breakthrough success by 30%' },
+    'soul_pill': { name: 'Soul Strengthening Pill', type: 'consumable', price: 150, currency: 'stones', effects: { soul_power: 1.8 }, description: 'Permanently increases soul power' },
+    
+    // New Artifacts
+    'spirit_sword': { name: 'Ethereal Spirit Sword', type: 'artifact', price: 500, currency: 'stones', effects: { attack_power: 2.0 }, description: 'Ancient sword that channels spiritual energy' },
+    'cultivation_robe': { name: 'Heavenly Cultivation Robe', type: 'artifact', price: 400, currency: 'stones', effects: { qi_efficiency: 1.6 }, description: 'Robes worn by ancient cultivators' },
+    'spirit_ring': { name: 'Ring of Endless Qi', type: 'artifact', price: 800, currency: 'stones', effects: { qi_regeneration: 2.5 }, description: 'Legendary ring that endlessly generates Qi' },
+    'phoenix_feather': { name: 'Phoenix Rebirth Feather', type: 'artifact', price: 1500, currency: 'stones', effects: { rebirth_protection: 1 }, description: 'Prevents cultivation level loss on failure' },
+    
+    // New Techniques
+    'dragon_fist': { name: 'Nine Dragons Fist Technique', type: 'technique', price: 600, currency: 'stones', effects: { combat_power: 2.2 }, description: 'Legendary fighting technique of the dragon clan' },
+    'void_step': { name: 'Void Step Movement Art', type: 'technique', price: 450, currency: 'stones', effects: { agility: 2.0 }, description: 'Movement technique that bends space itself' },
+    'heaven_cultivation': { name: 'Heavenly Dao Cultivation Manual', type: 'technique', price: 1200, currency: 'stones', effects: { enlightenment: 3.0 }, description: 'Supreme cultivation manual containing heavenly secrets' },
+    
+    // Rare Items
+    'immortal_essence': { name: 'Drop of Immortal Essence', type: 'consumable', price: 2000, currency: 'stones', effects: { instant_breakthrough: 1 }, description: 'Guarantees next breakthrough attempt' },
+    'world_tree_fruit': { name: 'World Tree Sacred Fruit', type: 'consumable', price: 5000, currency: 'stones', effects: { realm_skip: 1 }, description: 'Allows skipping to next major realm instantly' }
 };
 
 // Spiritual Root Assignment
@@ -352,7 +373,16 @@ async function handleSpiritualRootCommand(message, db) {
             
             // Handle missing root data gracefully
             if (!root) {
-                return message.reply('❌ Error: Spiritual root data corrupted. Please contact admin.');
+                console.log(`Fixing corrupted root for user ${userId}: ${user.spiritual_root}`);
+                // Reset corrupted spiritual root data
+                db.run(`UPDATE cultivation_users SET spiritual_root = 'None', root_grade = 'Mortal' WHERE user_id = ?`, [userId], (updateErr) => {
+                    if (updateErr) {
+                        console.error('Failed to fix corrupted root:', updateErr);
+                        return message.reply('❌ Error: Spiritual root data corrupted. Please contact admin.');
+                    }
+                    return message.reply('🔧 Your corrupted spiritual root data has been reset. Use `*root` again to get a new spiritual root!');
+                });
+                return;
             }
             
             const embed = new EmbedBuilder()
