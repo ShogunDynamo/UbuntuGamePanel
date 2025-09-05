@@ -8,6 +8,13 @@ const {
     entersState
 } = require('@discordjs/voice');
 const play = require('play-dl');
+const { google } = require('googleapis');
+
+// Initialize YouTube API
+const youtube = google.youtube({
+    version: 'v3',
+    auth: process.env.YOUTUBE_API_KEY
+});
 
 class MusicQueue {
     constructor() {
@@ -77,6 +84,56 @@ function updateBotIntents() {
     console.log('🎵 Music system initialized with voice support');
 }
 
+// YouTube API search function
+async function searchYouTube(query) {
+    try {
+        const response = await youtube.search.list({
+            part: 'snippet',
+            q: query,
+            type: 'video',
+            maxResults: 1,
+            videoCategoryId: '10' // Music category
+        });
+        
+        if (response.data.items.length === 0) {
+            return null;
+        }
+        
+        const video = response.data.items[0];
+        const videoId = video.id.videoId;
+        const videoUrl = `https://www.youtube.com/watch?v=${videoId}`;
+        
+        // Get video details for duration
+        const detailsResponse = await youtube.videos.list({
+            part: 'contentDetails,snippet',
+            id: videoId
+        });
+        
+        const videoDetails = detailsResponse.data.items[0];
+        const duration = parseDuration(videoDetails.contentDetails.duration);
+        
+        return {
+            title: video.snippet.title,
+            url: videoUrl,
+            duration: duration,
+            thumbnail: video.snippet.thumbnails.high?.url || video.snippet.thumbnails.default?.url,
+            channel: video.snippet.channelTitle
+        };
+    } catch (error) {
+        console.error('❌ YouTube API error:', error.message);
+        return null;
+    }
+}
+
+// Parse YouTube duration format (PT4M20S) to seconds
+function parseDuration(duration) {
+    const match = duration.match(/PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?/);
+    const hours = parseInt(match[1]) || 0;
+    const minutes = parseInt(match[2]) || 0;
+    const seconds = parseInt(match[3]) || 0;
+    return hours * 3600 + minutes * 60 + seconds;
+}
+
 async function handlePlayCommand(message, args) {
     if (!message.member.voice.channel) {
         return message.reply('❌ You need to be in a voice channel to play music!');
@@ -96,32 +153,43 @@ async function handlePlayCommand(message, args) {
     const queue = musicQueues.get(guildId);
     
     try {
-        // Search for the track
         let trackInfo;
         
-        if (play.yt_validate(query) === 'video') {
-            trackInfo = await play.video_info(query);
-        } else {
-            const searchResult = await play.search(query, { 
-                limit: 1,
-                source: { youtube: "video" }
-            });
-            if (searchResult.length === 0) {
-                return message.reply('❌ No results found for that search!');
+        // Check if it's a YouTube URL
+        if (query.includes('youtube.com/watch') || query.includes('youtu.be/')) {
+            // Extract video ID and get info via API
+            const videoId = query.match(/(?:youtube\.com\/watch\?v=|youtu\.be\/)([^&\n?#]+)/)?.[1];
+            if (videoId) {
+                const response = await youtube.videos.list({
+                    part: 'snippet,contentDetails',
+                    id: videoId
+                });
+                
+                if (response.data.items.length > 0) {
+                    const video = response.data.items[0];
+                    trackInfo = {
+                        title: video.snippet.title,
+                        url: query,
+                        duration: parseDuration(video.contentDetails.duration),
+                        thumbnail: video.snippet.thumbnails.high?.url || video.snippet.thumbnails.default?.url,
+                        channel: video.snippet.channelTitle
+                    };
+                }
             }
-            trackInfo = searchResult[0];
+        } else {
+            // Search YouTube using the official API
+            trackInfo = await searchYouTube(query);
         }
         
-        // Validate track info
-        if (!trackInfo || !trackInfo.url) {
-            return message.reply('❌ Could not get valid track information!');
+        if (!trackInfo) {
+            return message.reply('❌ No results found for that search!');
         }
         
         const track = {
-            title: trackInfo.title || 'Unknown Title',
+            title: trackInfo.title,
             url: trackInfo.url,
-            duration: trackInfo.durationInSec || 0,
-            thumbnail: trackInfo.thumbnails && trackInfo.thumbnails[0] ? trackInfo.thumbnails[0].url : null,
+            duration: trackInfo.duration,
+            thumbnail: trackInfo.thumbnail,
             requestedBy: message.author
         };
         
@@ -497,22 +565,36 @@ async function playNext(guild, voiceChannel, textChannel) {
         console.log(`🎵 Getting audio stream for: ${nextTrack.title}`);
         console.log(`🎵 Track URL: ${nextTrack.url}`);
         
-        // Use more reliable approach - try play-dl with simpler settings
-        console.log(`🎵 Creating audio stream...`);
+        // Use YouTube Data API sourced URLs with play-dl
+        console.log(`🎵 Creating audio stream with YouTube API...`);
         
         let resource;
         try {
-            // Use play-dl with basic settings (most reliable)
-            const stream = await play.stream(nextTrack.url);
+            // First try to get the stream using play-dl
+            const stream = await play.stream(nextTrack.url, { 
+                quality: 2,
+                discordPlayerCompatibility: true 
+            });
+            
             resource = createAudioResource(stream.stream, {
                 inputType: stream.type,
                 inlineVolume: true
             });
-            console.log(`✅ Audio streaming successful`);
-        } catch (error) {
-            console.log(`❌ Streaming failed: ${error.message}`);
-            // Create a simple fallback
-            throw new Error('Unable to stream audio - YouTube may be blocking requests');
+            console.log(`✅ Audio streaming successful via YouTube API`);
+        } catch (playError) {
+            console.log(`❌ play-dl failed: ${playError.message}, trying ytdl-core with API URL...`);
+            
+            // Fallback to ytdl-core
+            const ytdl = require('ytdl-core');
+            const ytdlStream = ytdl(nextTrack.url, {
+                filter: 'audioonly',
+                quality: 'lowestaudio'
+            });
+            
+            resource = createAudioResource(ytdlStream, {
+                inlineVolume: true
+            });
+            console.log(`✅ Fallback streaming successful`);
         }
         
         // Set volume
