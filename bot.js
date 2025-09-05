@@ -217,6 +217,52 @@ client.on('messageCreate', async message => {
                 
                 await message.reply({ embeds: [audioHelp] });
                 break;
+            case 'permissions':
+            case 'perms':
+                if (!message.member.voice.channel) {
+                    return message.reply('❌ Join a voice channel first to check permissions!');
+                }
+                
+                const voiceChannel = message.member.voice.channel;
+                const botMember = message.guild.members.me;
+                const permissions = voiceChannel.permissionsFor(botMember);
+                
+                const permissionEmbed = new EmbedBuilder()
+                    .setTitle('🔐 Bot Voice Permissions Check')
+                    .setColor(permissions.has('Connect') && permissions.has('Speak') ? '#00ff00' : '#ff0000')
+                    .addFields(
+                        { 
+                            name: '🔌 Connect Permission', 
+                            value: permissions.has('Connect') ? '✅ Granted' : '❌ Missing',
+                            inline: true 
+                        },
+                        { 
+                            name: '🎤 Speak Permission', 
+                            value: permissions.has('Speak') ? '✅ Granted' : '❌ Missing',
+                            inline: true 
+                        },
+                        { 
+                            name: '🔊 Use Voice Activity', 
+                            value: permissions.has('UseVAD') ? '✅ Granted' : '❌ Missing',
+                            inline: true 
+                        },
+                        {
+                            name: '📍 Voice Channel',
+                            value: `${voiceChannel.name} (${voiceChannel.id})`,
+                            inline: false
+                        },
+                        {
+                            name: '🔧 Troubleshooting',
+                            value: permissions.has('Connect') && permissions.has('Speak') 
+                                ? 'Permissions look good! Check your Discord audio settings.'
+                                : 'Missing permissions! Ask a server admin to grant voice permissions.',
+                            inline: false
+                        }
+                    )
+                    .setFooter({ text: 'If permissions are OK but no audio, check Discord client volume settings' });
+                
+                await message.reply({ embeds: [permissionEmbed] });
+                break;
             case 'cultivate':
                 await cultivation.handleCultivateCommand(message, db);
                 break;
