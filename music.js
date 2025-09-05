@@ -175,9 +175,14 @@ async function handleSkipCommand(message) {
         
         await message.reply({ embeds: [embed] });
         
-        // In a real implementation, this would skip the current audio
+        // Stop current audio and play next
         if (queue.player) {
             queue.player.stop();
+        }
+        
+        // Play the next track
+        if (nextTrack) {
+            setTimeout(() => playNext(message.guild, message.member.voice.channel, message.channel), 500);
         }
     } else {
         queue.clear();
@@ -411,17 +416,50 @@ async function playNext(guild, voiceChannel, textChannel) {
     }
     
     try {
-        // Create voice connection (simulated for demo)
-        console.log(`🎵 Would connect to voice channel: ${voiceChannel.name} in ${guild.name}`);
-        console.log(`🎵 Would play: ${nextTrack.title}`);
+        // Create voice connection
+        const connection = joinVoiceChannel({
+            channelId: voiceChannel.id,
+            guildId: guild.id,
+            adapterCreator: guild.voiceAdapterCreator,
+        });
+        
+        queue.connection = connection;
+        
+        // Wait for connection to be ready
+        await entersState(connection, VoiceConnectionStatus.Ready, 30_000);
+        console.log(`🎵 Connected to voice channel: ${voiceChannel.name} in ${guild.name}`);
+        
+        // Create audio player if not exists
+        if (!queue.player) {
+            queue.player = createAudioPlayer();
+            
+            queue.player.on(AudioPlayerStatus.Playing, () => {
+                console.log(`🎵 Now playing: ${nextTrack.title}`);
+            });
+            
+            queue.player.on(AudioPlayerStatus.Idle, () => {
+                console.log('🎵 Track finished, playing next...');
+                // Play next track after current finishes
+                setTimeout(() => playNext(guild, voiceChannel, textChannel), 1000);
+            });
+            
+            queue.player.on('error', (error) => {
+                console.error('❌ Audio player error:', error);
+                queue.isPlaying = false;
+            });
+        }
+        
+        // Get audio stream
+        const stream = await play.stream(nextTrack.url);
+        const resource = createAudioResource(stream.stream, {
+            inputType: stream.type
+        });
+        
+        // Play the audio
+        queue.player.play(resource);
+        connection.subscribe(queue.player);
         
         queue.isPlaying = true;
-        
-        // In a real implementation, this would:
-        // 1. Create voice connection
-        // 2. Create audio player
-        // 3. Play the stream
-        // 4. Handle player events
         
         const embed = new EmbedBuilder()
             .setTitle('🎵 Now Playing')
@@ -438,8 +476,18 @@ async function playNext(guild, voiceChannel, textChannel) {
         }
         
     } catch (error) {
-        console.error('❌ Playback error:', error);
+        console.error('❌ Voice connection error:', error);
         queue.isPlaying = false;
+        
+        // Fallback message
+        if (textChannel) {
+            const errorEmbed = new EmbedBuilder()
+                .setTitle('❌ Voice Connection Error')
+                .setColor('#ff0000')
+                .setDescription('Could not connect to voice channel. This might be due to missing permissions or voice setup.');
+            
+            await textChannel.send({ embeds: [errorEmbed] });
+        }
     }
 }
 
