@@ -501,13 +501,13 @@ async function playNext(guild, voiceChannel, textChannel) {
         let resource;
         try {
             // Method 1: play-dl with different options
-            const stream = await play.stream(nextTrack.url, { 
+            const playStream = await play.stream(nextTrack.url, { 
                 quality: 1, // Use lower quality first
                 discordPlayerCompatibility: true
             });
             
-            resource = createAudioResource(stream.stream, {
-                inputType: stream.type,
+            resource = createAudioResource(playStream.stream, {
+                inputType: playStream.type,
                 inlineVolume: true
             });
             
@@ -517,13 +517,13 @@ async function playNext(guild, voiceChannel, textChannel) {
             
             // Method 2: fallback to ytdl-core
             const ytdl = require('ytdl-core');
-            const stream = ytdl(nextTrack.url, { 
+            const ytdlStream = ytdl(nextTrack.url, { 
                 filter: 'audioonly',
                 quality: 'highestaudio',
                 highWaterMark: 1 << 25
             });
             
-            resource = createAudioResource(stream, {
+            resource = createAudioResource(ytdlStream, {
                 inlineVolume: true
             });
             
