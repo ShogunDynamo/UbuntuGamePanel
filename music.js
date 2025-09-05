@@ -438,7 +438,7 @@ async function playNext(guild, voiceChannel, textChannel) {
                 channelId: voiceChannel.id,
                 guildId: guild.id,
                 adapterCreator: guild.voiceAdapterCreator,
-                selfDeaf: false,
+                selfDeaf: true,
                 selfMute: false,
             });
             
@@ -493,18 +493,38 @@ async function playNext(guild, voiceChannel, textChannel) {
         console.log(`🎵 Getting audio stream for: ${nextTrack.title}`);
         console.log(`🎵 Track URL: ${nextTrack.url}`);
         
-        const stream = await play.stream(nextTrack.url, { 
-            quality: 2 // Use high quality audio
-        });
-        
-        if (!stream || !stream.stream) {
-            throw new Error('Failed to create audio stream');
+        // Try different streaming methods
+        let resource;
+        try {
+            // Method 1: play-dl with different options
+            const stream = await play.stream(nextTrack.url, { 
+                quality: 1, // Use lower quality first
+                discordPlayerCompatibility: true
+            });
+            
+            resource = createAudioResource(stream.stream, {
+                inputType: stream.type,
+                inlineVolume: true
+            });
+            
+            console.log(`✅ play-dl streaming successful`);
+        } catch (streamError) {
+            console.log(`❌ play-dl failed: ${streamError.message}, trying ytdl-core...`);
+            
+            // Method 2: fallback to ytdl-core
+            const ytdl = require('ytdl-core');
+            const stream = ytdl(nextTrack.url, { 
+                filter: 'audioonly',
+                quality: 'highestaudio',
+                highWaterMark: 1 << 25
+            });
+            
+            resource = createAudioResource(stream, {
+                inlineVolume: true
+            });
+            
+            console.log(`✅ ytdl-core streaming successful`);
         }
-        
-        const resource = createAudioResource(stream.stream, {
-            inputType: stream.type,
-            inlineVolume: true
-        });
         
         // Set volume
         if (resource.volume) {
