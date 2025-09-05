@@ -123,7 +123,7 @@ async function handleBreakthroughCommand(message, db) {
     
     db.get(`SELECT * FROM cultivation_users WHERE user_id = ?`, [userId], async (err, user) => {
         if (err || !user) {
-            return message.reply('❌ You must start cultivating first! Use `!cultivate`');
+            return message.reply('❌ You must start cultivating first! Use `*cultivate`');
         }
         
         const currentRealm = getCurrentRealm(user.cultivation_level);
@@ -195,7 +195,7 @@ async function handleProfileCommand(message, db, args) {
     db.get(`SELECT * FROM cultivation_users WHERE user_id = ?`, [userId], async (err, user) => {
         if (err || !user) {
             return message.reply(targetUser === message.author ? 
-                'You haven\'t started cultivating yet! Use `!cultivate` to begin.' : 
+                'You haven\'t started cultivating yet! Use `*cultivate` to begin.' : 
                 'This user hasn\'t started cultivating yet.');
         }
         

@@ -2,7 +2,7 @@ const { EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle } = require('
 
 async function handlePollCommand(message, args, db) {
     if (args.length < 3) {
-        return message.reply('❌ Usage: `!poll "Question" "Option1" "Option2" ["Option3" ...]`');
+        return message.reply('❌ Usage: `*poll "Question" "Option1" "Option2" ["Option3" ...]`');
     }
     
     // Parse arguments - looking for quoted strings
@@ -140,7 +140,7 @@ async function handleReactionRoleCommand(message, args, db) {
     }
     
     if (args.length < 2) {
-        return message.reply('❌ Usage: `!reactionrole <emoji> <@role>`');
+        return message.reply('❌ Usage: `*reactionrole <emoji> <@role>`');
     }
     
     const emoji = args[0];

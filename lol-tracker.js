@@ -91,7 +91,7 @@ async function handleRankCommand(message, args, db) {
     db.get(`SELECT * FROM lol_users WHERE user_id = ?`, [userId], async (err, user) => {
         if (err || !user) {
             return message.reply(targetUser === message.author ? 
-                'You haven\'t linked your League account yet! Use `!lol link <summoner> <region>`' : 
+                'You can now use `*lol <summoner> <region>` to check any summoner!' : 
                 'This user hasn\'t linked their League account yet.');
         }
         
