@@ -205,10 +205,53 @@ async function extractPlayerData($, summonerName) {
             recentChampions: []
         };
         
-        // Extract level
-        const levelText = $('.profile-icon__level, .summoner-level, [class*="level"]').text().trim();
-        if (levelText) {
-            playerData.level = levelText.replace(/[^0-9]/g, '') || 'N/A';
+        // Extract level - try multiple selectors for OP.GG's current structure
+        let levelFound = false;
+        
+        // Try various level selectors used by OP.GG
+        const levelSelectors = [
+            '.profile-icon__level',
+            '.summoner-level', 
+            '[class*="level"]',
+            '.css-1h2f3ou', // OP.GG specific classes
+            '.css-j7qwjs',
+            'div[class*="Level"]',
+            'span[class*="level"]',
+            '.level-border + span',
+            '.level-text'
+        ];
+        
+        for (const selector of levelSelectors) {
+            const levelElement = $(selector);
+            if (levelElement.length > 0) {
+                const levelText = levelElement.text().trim();
+                const levelNumber = levelText.replace(/[^0-9]/g, '');
+                if (levelNumber && levelNumber.length > 0 && levelNumber.length < 4) {
+                    playerData.level = levelNumber;
+                    levelFound = true;
+                    break;
+                }
+            }
+        }
+        
+        // Alternative: Look for level in data attributes or nearby text
+        if (!levelFound) {
+            // Try to find level in the page source or data attributes
+            const dataLevel = $('[data-level]').attr('data-level');
+            if (dataLevel) {
+                playerData.level = dataLevel;
+                levelFound = true;
+            }
+            
+            // Look for patterns like "Level 123" in text
+            if (!levelFound) {
+                const bodyText = $('body').text();
+                const levelMatch = bodyText.match(/Level\\s+(\\d{1,3})/i);
+                if (levelMatch) {
+                    playerData.level = levelMatch[1];
+                    levelFound = true;
+                }
+            }
         }
         
         // Extract rank information
