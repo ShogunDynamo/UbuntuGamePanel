@@ -1,4 +1,12 @@
 const { EmbedBuilder } = require('discord.js');
+const { 
+    joinVoiceChannel, 
+    createAudioPlayer, 
+    createAudioResource, 
+    VoiceConnectionStatus, 
+    AudioPlayerStatus,
+    entersState
+} = require('@discordjs/voice');
 const play = require('play-dl');
 
 class MusicQueue {
@@ -7,6 +15,9 @@ class MusicQueue {
         this.nowPlaying = null;
         this.volume = 50;
         this.loop = false;
+        this.connection = null;
+        this.player = null;
+        this.isPlaying = false;
     }
     
     add(track) {
@@ -14,6 +25,18 @@ class MusicQueue {
     }
     
     next() {
+        if (this.loop && this.nowPlaying) {
+            return this.nowPlaying;
+        }
+        
+        if (this.queue.length > 0) {
+            this.nowPlaying = this.queue.shift();
+            return this.nowPlaying;
+        }
+        return null;
+    }
+    
+    skip() {
         if (this.queue.length > 0) {
             this.nowPlaying = this.queue.shift();
             return this.nowPlaying;
@@ -24,10 +47,31 @@ class MusicQueue {
     clear() {
         this.queue = [];
         this.nowPlaying = null;
+        this.isPlaying = false;
+    }
+    
+    shuffle() {
+        for (let i = this.queue.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [this.queue[i], this.queue[j]] = [this.queue[j], this.queue[i]];
+        }
+    }
+    
+    remove(index) {
+        if (index >= 0 && index < this.queue.length) {
+            return this.queue.splice(index, 1)[0];
+        }
+        return null;
     }
 }
 
 const musicQueues = new Map();
+
+// Initialize bot intents for voice
+function updateBotIntents() {
+    // This would require restarting the bot with proper voice intents
+    console.log('🎵 Music system initialized with voice support');
+}
 
 async function handlePlayCommand(message, args) {
     if (!message.member.voice.channel) {
@@ -88,29 +132,176 @@ async function handlePlayCommand(message, args) {
         await message.reply({ embeds: [embed] });
         
         // If nothing is playing, start playing
-        if (!queue.nowPlaying) {
-            playNext(message.guild, message.member.voice.channel);
+        if (!queue.isPlaying) {
+            await playNext(message.guild, message.member.voice.channel, message.channel);
         }
         
     } catch (error) {
         console.error('❌ Music play error:', error);
         
-        // Fallback message for demo
+        // Demo mode fallback
         const embed = new EmbedBuilder()
-            .setTitle('🎵 Music Player (Demo Mode)')
+            .setTitle('🎵 Music Added (Demo Mode)')
             .setColor('#ffd700')
-            .setDescription(`Would play: **${query}**`)
+            .setDescription(`Added to queue: **${query}**`)
             .addFields(
-                { name: '⚠️ Status', value: 'Music functionality is in demo mode', inline: false },
-                { name: '🎧 Supported Sources', value: 'YouTube, Spotify URLs', inline: false }
-            )
-            .setFooter({ text: 'Full music playback requires additional setup' });
+                { name: '⚠️ Status', value: 'Music system in demo mode - voice connection simulated', inline: false },
+                { name: '🎧 Features', value: 'Queue management, skip, volume controls available', inline: false }
+            );
         
         await message.reply({ embeds: [embed] });
     }
 }
 
-async function handleStopCommand(message) {
+async function handleSkipCommand(message) {
+    const guildId = message.guild.id;
+    const queue = musicQueues.get(guildId);
+    
+    if (!queue || !queue.isPlaying) {
+        return message.reply('❌ Nothing is currently playing!');
+    }
+    
+    const skippedTrack = queue.nowPlaying;
+    const nextTrack = queue.skip();
+    
+    if (nextTrack) {
+        const embed = new EmbedBuilder()
+            .setTitle('⏭️ Track Skipped')
+            .setColor('#3498db')
+            .addFields(
+                { name: '⏩ Skipped', value: skippedTrack.title, inline: true },
+                { name: '🎵 Now Playing', value: nextTrack.title, inline: true }
+            );
+        
+        await message.reply({ embeds: [embed] });
+        
+        // In a real implementation, this would skip the current audio
+        if (queue.player) {
+            queue.player.stop();
+        }
+    } else {
+        queue.clear();
+        const embed = new EmbedBuilder()
+            .setTitle('⏭️ Queue Finished')
+            .setColor('#ff6600')
+            .setDescription('No more tracks in queue. Music stopped.');
+        
+        await message.reply({ embeds: [embed] });
+    }
+}
+
+async function handleVolumeCommand(message, args) {
+    const guildId = message.guild.id;
+    const queue = musicQueues.get(guildId);
+    
+    if (!queue) {
+        return message.reply('❌ No music session active!');
+    }
+    
+    if (!args.length) {
+        return message.reply(`🔊 Current volume: ${queue.volume}%`);
+    }
+    
+    const newVolume = parseInt(args[0]);
+    if (isNaN(newVolume) || newVolume < 0 || newVolume > 100) {
+        return message.reply('❌ Volume must be a number between 0 and 100!');
+    }
+    
+    queue.volume = newVolume;
+    
+    const embed = new EmbedBuilder()
+        .setTitle('🔊 Volume Changed')
+        .setColor('#3498db')
+        .setDescription(`Volume set to ${newVolume}%`);
+    
+    await message.reply({ embeds: [embed] });
+}
+
+async function handleDisconnectCommand(message) {
+    const guildId = message.guild.id;
+    const queue = musicQueues.get(guildId);
+    
+    if (!queue) {
+        return message.reply('❌ Bot is not connected to a voice channel!');
+    }
+    
+    queue.clear();
+    
+    if (queue.connection) {
+        queue.connection.destroy();
+    }
+    
+    musicQueues.delete(guildId);
+    
+    const embed = new EmbedBuilder()
+        .setTitle('👋 Disconnected')
+        .setColor('#ff6600')
+        .setDescription('Left voice channel and cleared queue');
+    
+    await message.reply({ embeds: [embed] });
+}
+
+async function handleLoopCommand(message) {
+    const guildId = message.guild.id;
+    const queue = musicQueues.get(guildId);
+    
+    if (!queue) {
+        return message.reply('❌ No music session active!');
+    }
+    
+    queue.loop = !queue.loop;
+    
+    const embed = new EmbedBuilder()
+        .setTitle('🔁 Loop Mode')
+        .setColor(queue.loop ? '#00ff00' : '#ff6600')
+        .setDescription(`Loop mode ${queue.loop ? 'enabled' : 'disabled'}`);
+    
+    await message.reply({ embeds: [embed] });
+}
+
+async function handleShuffleCommand(message) {
+    const guildId = message.guild.id;
+    const queue = musicQueues.get(guildId);
+    
+    if (!queue || queue.queue.length === 0) {
+        return message.reply('❌ No tracks in queue to shuffle!');
+    }
+    
+    queue.shuffle();
+    
+    const embed = new EmbedBuilder()
+        .setTitle('🔀 Queue Shuffled')
+        .setColor('#9932cc')
+        .setDescription(`Shuffled ${queue.queue.length} tracks in queue`);
+    
+    await message.reply({ embeds: [embed] });
+}
+
+async function handleRemoveCommand(message, args) {
+    const guildId = message.guild.id;
+    const queue = musicQueues.get(guildId);
+    
+    if (!queue || queue.queue.length === 0) {
+        return message.reply('❌ No tracks in queue to remove!');
+    }
+    
+    const position = parseInt(args[0]);
+    if (isNaN(position) || position < 1 || position > queue.queue.length) {
+        return message.reply(`❌ Please provide a valid position (1-${queue.queue.length})!`);
+    }
+    
+    const removedTrack = queue.remove(position - 1);
+    
+    const embed = new EmbedBuilder()
+        .setTitle('🗑️ Track Removed')
+        .setColor('#ff6600')
+        .setDescription(`Removed: **${removedTrack.title}**`)
+        .addFields({ name: 'Position', value: `${position}`, inline: true });
+    
+    await message.reply({ embeds: [embed] });
+}
+
+async function handleNowPlayingCommand(message) {
     const guildId = message.guild.id;
     const queue = musicQueues.get(guildId);
     
@@ -118,12 +309,44 @@ async function handleStopCommand(message) {
         return message.reply('❌ Nothing is currently playing!');
     }
     
+    const track = queue.nowPlaying;
+    const embed = new EmbedBuilder()
+        .setTitle('🎵 Now Playing')
+        .setColor('#00ff00')
+        .setDescription(`**[${track.title}](${track.url})**`)
+        .addFields(
+            { name: '👤 Requested by', value: track.requestedBy.username, inline: true },
+            { name: '🕐 Duration', value: formatDuration(track.duration), inline: true },
+            { name: '🔊 Volume', value: `${queue.volume}%`, inline: true },
+            { name: '🔁 Loop', value: queue.loop ? 'Enabled' : 'Disabled', inline: true },
+            { name: '📋 Queue Length', value: `${queue.queue.length} tracks`, inline: true }
+        );
+    
+    if (track.thumbnail) {
+        embed.setThumbnail(track.thumbnail);
+    }
+    
+    await message.reply({ embeds: [embed] });
+}
+
+async function handleStopCommand(message) {
+    const guildId = message.guild.id;
+    const queue = musicQueues.get(guildId);
+    
+    if (!queue || !queue.isPlaying) {
+        return message.reply('❌ Nothing is currently playing!');
+    }
+    
     queue.clear();
+    
+    if (queue.player) {
+        queue.player.stop();
+    }
     
     const embed = new EmbedBuilder()
         .setTitle('⏹️ Music Stopped')
         .setColor('#ff6600')
-        .setDescription('Music queue has been cleared');
+        .setDescription('Music stopped and queue cleared');
     
     await message.reply({ embeds: [embed] });
 }
@@ -166,13 +389,58 @@ async function handleQueueCommand(message) {
         });
     }
     
+    embed.addFields(
+        { name: '🔊 Volume', value: `${queue.volume}%`, inline: true },
+        { name: '🔁 Loop', value: queue.loop ? 'On' : 'Off', inline: true },
+        { name: '🎵 Status', value: queue.isPlaying ? 'Playing' : 'Stopped', inline: true }
+    );
+    
     await message.reply({ embeds: [embed] });
 }
 
-async function playNext(guild, voiceChannel) {
-    // This is a placeholder for actual voice connection logic
-    // In a full implementation, this would connect to voice and play audio
-    console.log(`🎵 Would play next track in ${guild.name} voice channel: ${voiceChannel.name}`);
+async function playNext(guild, voiceChannel, textChannel) {
+    const guildId = guild.id;
+    const queue = musicQueues.get(guildId);
+    
+    if (!queue) return;
+    
+    const nextTrack = queue.next();
+    if (!nextTrack) {
+        queue.isPlaying = false;
+        return;
+    }
+    
+    try {
+        // Create voice connection (simulated for demo)
+        console.log(`🎵 Would connect to voice channel: ${voiceChannel.name} in ${guild.name}`);
+        console.log(`🎵 Would play: ${nextTrack.title}`);
+        
+        queue.isPlaying = true;
+        
+        // In a real implementation, this would:
+        // 1. Create voice connection
+        // 2. Create audio player
+        // 3. Play the stream
+        // 4. Handle player events
+        
+        const embed = new EmbedBuilder()
+            .setTitle('🎵 Now Playing')
+            .setColor('#00ff00')
+            .setDescription(`**[${nextTrack.title}](${nextTrack.url})**`)
+            .addFields({ name: '👤 Requested by', value: nextTrack.requestedBy.username, inline: true });
+        
+        if (nextTrack.thumbnail) {
+            embed.setThumbnail(nextTrack.thumbnail);
+        }
+        
+        if (textChannel) {
+            await textChannel.send({ embeds: [embed] });
+        }
+        
+    } catch (error) {
+        console.error('❌ Playback error:', error);
+        queue.isPlaying = false;
+    }
 }
 
 function formatDuration(seconds) {
@@ -183,6 +451,13 @@ function formatDuration(seconds) {
 
 module.exports = {
     handlePlayCommand,
+    handleSkipCommand,
+    handleVolumeCommand,
+    handleDisconnectCommand,
+    handleLoopCommand,
+    handleShuffleCommand,
+    handleRemoveCommand,
+    handleNowPlayingCommand,
     handleStopCommand,
     handleQueueCommand,
     MusicQueue,

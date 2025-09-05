@@ -9,7 +9,8 @@ const client = new Client({
     intents: [
         GatewayIntentBits.Guilds,
         GatewayIntentBits.GuildMessages,
-        GatewayIntentBits.MessageContent
+        GatewayIntentBits.MessageContent,
+        GatewayIntentBits.GuildVoiceStates
     ]
 });
 
@@ -172,6 +173,29 @@ client.on('messageCreate', async message => {
             case 'play':
                 await music.handlePlayCommand(message, args);
                 break;
+            case 'skip':
+                await music.handleSkipCommand(message);
+                break;
+            case 'volume':
+                await music.handleVolumeCommand(message, args);
+                break;
+            case 'disconnect':
+            case 'leave':
+                await music.handleDisconnectCommand(message);
+                break;
+            case 'loop':
+                await music.handleLoopCommand(message);
+                break;
+            case 'shuffle':
+                await music.handleShuffleCommand(message);
+                break;
+            case 'remove':
+                await music.handleRemoveCommand(message, args);
+                break;
+            case 'nowplaying':
+            case 'np':
+                await music.handleNowPlayingCommand(message);
+                break;
             case 'stop':
                 await music.handleStopCommand(message);
                 break;
@@ -276,7 +300,7 @@ async function handleHelpCommand(message) {
         .setColor('#00ff00')
         .addFields(
             { name: '🛡️ Moderation', value: '`*kick @user reason`\n`*ban @user reason`\n`*mute @user duration`\n`*unmute @user`', inline: true },
-            { name: '🎵 Music', value: '`*play <song>`\n`*stop`\n`*queue`', inline: true },
+            { name: '🎵 Music', value: '`*play <song>`\n`*skip`\n`*volume [0-100]`\n`*queue`\n`*nowplaying`\n`*loop`\n`*shuffle`\n`*remove <position>`\n`*disconnect`\n`*stop`', inline: true },
             { name: '📊 Polls', value: '`*poll "Question" "Option1" "Option2"`\n`*reactionrole <emoji> <@role>`', inline: true },
             { name: '⚔️ Cultivation Game', value: '`*cultivate`\n`*breakthrough`\n`*profile`\n`*root`\n`*sect`\n`*shop`', inline: true },
             { name: '🎮 League of Legends', value: '`*lol <summoner> <region>`\n`*rank [@user]`', inline: true },

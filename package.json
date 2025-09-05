@@ -10,9 +10,12 @@
   "license": "ISC",
   "description": "",
   "dependencies": {
+    "@discordjs/voice": "^0.18.0",
     "axios": "^1.11.0",
     "cron": "^4.3.3",
     "discord.js": "^14.22.1",
+    "ffmpeg-static": "^5.2.0",
+    "libsodium-wrappers": "^0.7.15",
     "play-dl": "^1.9.7",
     "spotify-web-api-node": "^5.0.2",
     "sqlite3": "^5.1.7",
