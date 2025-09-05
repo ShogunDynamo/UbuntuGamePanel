@@ -1,0 +1,444 @@
+const { Client, GatewayIntentBits, Collection, EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle, SelectMenuBuilder, StringSelectMenuBuilder } = require('discord.js');
+const sqlite3 = require('sqlite3').verbose();
+const axios = require('axios');
+const cron = require('cron');
+const { spawn } = require('child_process');
+const fs = require('fs').promises;
+
+const client = new Client({
+    intents: [
+        GatewayIntentBits.Guilds,
+        GatewayIntentBits.GuildMessages,
+        GatewayIntentBits.MessageContent
+    ]
+});
+
+// Initialize collections for commands and data
+client.commands = new Collection();
+client.reactionRoles = new Collection();
+client.polls = new Collection();
+client.musicQueues = new Collection();
+
+// Database initialization
+const db = new sqlite3.Database('./bot_database.db');
+
+// Initialize database tables
+db.serialize(() => {
+    // Users table for general bot data
+    db.run(`CREATE TABLE IF NOT EXISTS users (
+        user_id TEXT PRIMARY KEY,
+        username TEXT,
+        joined_at DATETIME DEFAULT CURRENT_TIMESTAMP
+    )`);
+
+    // Cultivation game data
+    db.run(`CREATE TABLE IF NOT EXISTS cultivation_users (
+        user_id TEXT PRIMARY KEY,
+        cultivation_level INTEGER DEFAULT 1,
+        qi_points INTEGER DEFAULT 100,
+        spiritual_stones INTEGER DEFAULT 0,
+        last_cultivation DATETIME,
+        breakthrough_attempts INTEGER DEFAULT 0,
+        sect TEXT DEFAULT 'None',
+        achievements TEXT DEFAULT '[]'
+    )`);
+
+    // League of Legends tracking
+    db.run(`CREATE TABLE IF NOT EXISTS lol_users (
+        user_id TEXT PRIMARY KEY,
+        summoner_name TEXT,
+        region TEXT,
+        rank_tier TEXT,
+        rank_division TEXT,
+        lp INTEGER DEFAULT 0,
+        last_updated DATETIME
+    )`);
+
+    // Reaction roles
+    db.run(`CREATE TABLE IF NOT EXISTS reaction_roles (
+        message_id TEXT,
+        emoji TEXT,
+        role_id TEXT,
+        PRIMARY KEY (message_id, emoji)
+    )`);
+
+    // Server settings
+    db.run(`CREATE TABLE IF NOT EXISTS server_settings (
+        guild_id TEXT PRIMARY KEY,
+        prefix TEXT DEFAULT '!',
+        mod_log_channel TEXT,
+        welcome_channel TEXT,
+        music_channel TEXT
+    )`);
+
+    // Polls
+    db.run(`CREATE TABLE IF NOT EXISTS polls (
+        poll_id TEXT PRIMARY KEY,
+        guild_id TEXT,
+        channel_id TEXT,
+        message_id TEXT,
+        title TEXT,
+        options TEXT,
+        votes TEXT,
+        created_by TEXT,
+        expires_at DATETIME
+    )`);
+});
+
+// Bot event handlers
+client.once('ready', () => {
+    console.log(`🤖 Bot is ready! Logged in as ${client.user.tag}`);
+    console.log(`📊 Serving ${client.guilds.cache.size} servers`);
+    
+    // Set bot status
+    client.user.setActivity('Cultivating spiritual energy | !help', { type: 'PLAYING' });
+    
+    // Start background tasks
+    startBackgroundTasks();
+});
+
+client.on('guildCreate', guild => {
+    console.log(`✅ Joined new server: ${guild.name} (${guild.id})`);
+    
+    // Initialize server settings
+    db.run(`INSERT OR IGNORE INTO server_settings (guild_id) VALUES (?)`, [guild.id]);
+});
+
+client.on('messageCreate', async message => {
+    if (message.author.bot) return;
+    
+    // Register user in database
+    db.run(`INSERT OR IGNORE INTO users (user_id, username) VALUES (?, ?)`, 
+           [message.author.id, message.author.username]);
+    
+    // Command handling
+    const prefix = '!';
+    if (!message.content.startsWith(prefix)) return;
+    
+    const args = message.content.slice(prefix.length).trim().split(/ +/);
+    const commandName = args.shift().toLowerCase();
+    
+    // Route commands
+    try {
+        switch(commandName) {
+            case 'help':
+                await handleHelpCommand(message);
+                break;
+            case 'ping':
+                await handlePingCommand(message);
+                break;
+            case 'kick':
+                await handleKickCommand(message, args);
+                break;
+            case 'ban':
+                await handleBanCommand(message, args);
+                break;
+            case 'mute':
+                await handleMuteCommand(message, args);
+                break;
+            case 'unmute':
+                await handleUnmuteCommand(message, args);
+                break;
+            case 'poll':
+                await polls.handlePollCommand(message, args, db);
+                break;
+            case 'reactionrole':
+                await polls.handleReactionRoleCommand(message, args, db);
+                break;
+            case 'play':
+                await music.handlePlayCommand(message, args);
+                break;
+            case 'stop':
+                await music.handleStopCommand(message);
+                break;
+            case 'queue':
+                await music.handleQueueCommand(message);
+                break;
+            case 'cultivate':
+                await cultivation.handleCultivateCommand(message, db);
+                break;
+            case 'breakthrough':
+                await cultivation.handleBreakthroughCommand(message, db);
+                break;
+            case 'profile':
+                await cultivation.handleProfileCommand(message, db, args);
+                break;
+            case 'lol':
+                await lolTracker.handleLolCommand(message, args, db);
+                break;
+            case 'rank':
+                await lolTracker.handleRankCommand(message, args, db);
+                break;
+            default:
+                // Check for custom commands or ignore
+                break;
+        }
+    } catch (error) {
+        console.error(`❌ Error executing command ${commandName}:`, error);
+        message.reply('❌ An error occurred while executing this command!');
+    }
+});
+
+// Reaction role handling
+client.on('messageReactionAdd', async (reaction, user) => {
+    if (user.bot) return;
+    
+    const messageId = reaction.message.id;
+    const emoji = reaction.emoji.name;
+    
+    db.get(`SELECT role_id FROM reaction_roles WHERE message_id = ? AND emoji = ?`, 
+           [messageId, emoji], async (err, row) => {
+        if (row) {
+            const guild = reaction.message.guild;
+            const member = guild.members.cache.get(user.id);
+            const role = guild.roles.cache.get(row.role_id);
+            
+            if (member && role) {
+                try {
+                    await member.roles.add(role);
+                    console.log(`✅ Added role ${role.name} to ${user.username}`);
+                } catch (error) {
+                    console.error('❌ Error adding role:', error);
+                }
+            }
+        }
+    });
+});
+
+client.on('messageReactionRemove', async (reaction, user) => {
+    if (user.bot) return;
+    
+    const messageId = reaction.message.id;
+    const emoji = reaction.emoji.name;
+    
+    db.get(`SELECT role_id FROM reaction_roles WHERE message_id = ? AND emoji = ?`, 
+           [messageId, emoji], async (err, row) => {
+        if (row) {
+            const guild = reaction.message.guild;
+            const member = guild.members.cache.get(user.id);
+            const role = guild.roles.cache.get(row.role_id);
+            
+            if (member && role) {
+                try {
+                    await member.roles.remove(role);
+                    console.log(`➖ Removed role ${role.name} from ${user.username}`);
+                } catch (error) {
+                    console.error('❌ Error removing role:', error);
+                }
+            }
+        }
+    });
+});
+
+// Import additional modules
+const cultivation = require('./cultivation.js');
+const lolTracker = require('./lol-tracker.js');
+const polls = require('./polls.js');
+const music = require('./music.js');
+
+// Command handlers
+async function handleHelpCommand(message) {
+    const embed = new EmbedBuilder()
+        .setTitle('🤖 Bot Commands')
+        .setColor('#00ff00')
+        .addFields(
+            { name: '🛡️ Moderation', value: '`!kick @user reason`\n`!ban @user reason`\n`!mute @user duration`\n`!unmute @user`', inline: true },
+            { name: '🎵 Music', value: '`!play <song>`\n`!stop`\n`!queue`', inline: true },
+            { name: '📊 Polls', value: '`!poll "Question" "Option1" "Option2"`\n`!reactionrole <emoji> <@role>`', inline: true },
+            { name: '⚔️ Cultivation Game', value: '`!cultivate`\n`!breakthrough`\n`!profile`', inline: true },
+            { name: '🎮 League of Legends', value: '`!lol link <summoner> <region>`\n`!rank [@user]`', inline: true },
+            { name: '⚙️ Utility', value: '`!ping`\n`!help`', inline: true }
+        )
+        .setFooter({ text: 'More features coming soon!' });
+    
+    await message.reply({ embeds: [embed] });
+}
+
+async function handlePingCommand(message) {
+    const embed = new EmbedBuilder()
+        .setTitle('🏓 Pong!')
+        .setColor('#00ff00')
+        .setDescription(`Latency: ${Date.now() - message.createdTimestamp}ms\nAPI Latency: ${client.ws.ping}ms`);
+    
+    await message.reply({ embeds: [embed] });
+}
+
+// Moderation commands
+async function handleKickCommand(message, args) {
+    if (!message.member.permissions.has('KICK_MEMBERS')) {
+        return message.reply('❌ You need the "Kick Members" permission to use this command!');
+    }
+    
+    const user = message.mentions.users.first();
+    if (!user) return message.reply('❌ Please mention a user to kick!');
+    
+    const member = message.guild.members.cache.get(user.id);
+    if (!member) return message.reply('❌ User not found in this server!');
+    
+    const reason = args.slice(1).join(' ') || 'No reason provided';
+    
+    try {
+        await member.kick(reason);
+        
+        const embed = new EmbedBuilder()
+            .setTitle('👢 Member Kicked')
+            .setColor('#ff6600')
+            .addFields(
+                { name: 'User', value: `${user.tag} (${user.id})`, inline: true },
+                { name: 'Moderator', value: message.author.tag, inline: true },
+                { name: 'Reason', value: reason, inline: false }
+            );
+        
+        await message.reply({ embeds: [embed] });
+    } catch (error) {
+        console.error('❌ Kick error:', error);
+        message.reply('❌ Failed to kick the user!');
+    }
+}
+
+async function handleBanCommand(message, args) {
+    if (!message.member.permissions.has('BAN_MEMBERS')) {
+        return message.reply('❌ You need the "Ban Members" permission to use this command!');
+    }
+    
+    const user = message.mentions.users.first();
+    if (!user) return message.reply('❌ Please mention a user to ban!');
+    
+    const member = message.guild.members.cache.get(user.id);
+    const reason = args.slice(1).join(' ') || 'No reason provided';
+    
+    try {
+        if (member) {
+            await member.ban({ reason });
+        } else {
+            await message.guild.members.ban(user.id, { reason });
+        }
+        
+        const embed = new EmbedBuilder()
+            .setTitle('🔨 Member Banned')
+            .setColor('#ff0000')
+            .addFields(
+                { name: 'User', value: `${user.tag} (${user.id})`, inline: true },
+                { name: 'Moderator', value: message.author.tag, inline: true },
+                { name: 'Reason', value: reason, inline: false }
+            );
+        
+        await message.reply({ embeds: [embed] });
+    } catch (error) {
+        console.error('❌ Ban error:', error);
+        message.reply('❌ Failed to ban the user!');
+    }
+}
+
+async function handleMuteCommand(message, args) {
+    if (!message.member.permissions.has('MANAGE_ROLES')) {
+        return message.reply('❌ You need the "Manage Roles" permission to use this command!');
+    }
+    
+    const user = message.mentions.users.first();
+    if (!user) return message.reply('❌ Please mention a user to mute!');
+    
+    const member = message.guild.members.cache.get(user.id);
+    if (!member) return message.reply('❌ User not found in this server!');
+    
+    // Create or find muted role
+    let muteRole = message.guild.roles.cache.find(role => role.name === 'Muted');
+    if (!muteRole) {
+        try {
+            muteRole = await message.guild.roles.create({
+                name: 'Muted',
+                color: '#818386',
+                permissions: []
+            });
+            
+            // Set permissions for muted role in all channels
+            message.guild.channels.cache.forEach(async channel => {
+                await channel.permissionOverwrites.edit(muteRole, {
+                    SEND_MESSAGES: false,
+                    ADD_REACTIONS: false,
+                    SPEAK: false
+                });
+            });
+        } catch (error) {
+            console.error('❌ Error creating mute role:', error);
+            return message.reply('❌ Failed to create mute role!');
+        }
+    }
+    
+    try {
+        await member.roles.add(muteRole);
+        
+        const duration = args[1] || 'indefinite';
+        
+        const embed = new EmbedBuilder()
+            .setTitle('🔇 Member Muted')
+            .setColor('#9d9d9d')
+            .addFields(
+                { name: 'User', value: `${user.tag} (${user.id})`, inline: true },
+                { name: 'Moderator', value: message.author.tag, inline: true },
+                { name: 'Duration', value: duration, inline: true }
+            );
+        
+        await message.reply({ embeds: [embed] });
+    } catch (error) {
+        console.error('❌ Mute error:', error);
+        message.reply('❌ Failed to mute the user!');
+    }
+}
+
+async function handleUnmuteCommand(message, args) {
+    if (!message.member.permissions.has('MANAGE_ROLES')) {
+        return message.reply('❌ You need the "Manage Roles" permission to use this command!');
+    }
+    
+    const user = message.mentions.users.first();
+    if (!user) return message.reply('❌ Please mention a user to unmute!');
+    
+    const member = message.guild.members.cache.get(user.id);
+    if (!member) return message.reply('❌ User not found in this server!');
+    
+    const muteRole = message.guild.roles.cache.find(role => role.name === 'Muted');
+    if (!muteRole) return message.reply('❌ No mute role found!');
+    
+    try {
+        await member.roles.remove(muteRole);
+        
+        const embed = new EmbedBuilder()
+            .setTitle('🔊 Member Unmuted')
+            .setColor('#00ff00')
+            .addFields(
+                { name: 'User', value: `${user.tag} (${user.id})`, inline: true },
+                { name: 'Moderator', value: message.author.tag, inline: true }
+            );
+        
+        await message.reply({ embeds: [embed] });
+    } catch (error) {
+        console.error('❌ Unmute error:', error);
+        message.reply('❌ Failed to unmute the user!');
+    }
+}
+
+// Start background tasks
+function startBackgroundTasks() {
+    // Cultivation energy regeneration (every hour)
+    const energyRegen = new cron.CronJob('0 * * * *', () => {
+        db.run(`UPDATE cultivation_users SET qi_points = MIN(qi_points + 10, 1000)`);
+        console.log('🌟 Regenerated cultivation energy for all users');
+    });
+    energyRegen.start();
+    
+    // League rank updates (every 6 hours)
+    const rankUpdater = new cron.CronJob('0 */6 * * *', async () => {
+        console.log('🎮 Updating League of Legends ranks...');
+        await lolTracker.updateAllLolRanks();
+    });
+    rankUpdater.start();
+}
+
+
+// Export for external use
+module.exports = { client, db };
+
+// Start the bot
+console.log('🚀 Starting Discord bot...');
+client.login(process.env.DISCORD_BOT_TOKEN).catch(console.error);
