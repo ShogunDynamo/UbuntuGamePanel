@@ -607,38 +607,36 @@ async function playNext(guild, voiceChannel, textChannel) {
             console.log(`❌ Direct audio failed: ${directError.message}`);
         }
         
-        // Fallback: Create a test tone for demonstration
+        // Fallback: Use FFmpeg to create a proper audio tone
         if (!audioWorked) {
-            console.log(`🎵 Creating test audio tone...`);
+            console.log(`🎵 Creating audio tone with FFmpeg...`);
             
-            // Generate a simple audio tone
-            const fs = require('fs');
-            const path = require('path');
+            const { spawn } = require('child_process');
             
-            // Create a simple sine wave audio buffer
-            const sampleRate = 44100;
-            const duration = 10; // 10 seconds
-            const frequency = 440; // A4 note
-            const samples = sampleRate * duration;
-            const buffer = Buffer.alloc(samples * 2); // 16-bit audio
+            // Use FFmpeg to generate a sine wave tone
+            const ffmpeg = spawn('ffmpeg', [
+                '-f', 'lavfi',
+                '-i', 'sine=frequency=440:duration=10',
+                '-f', 'wav',
+                '-ar', '48000',
+                '-ac', '2',
+                '-'
+            ]);
             
-            for (let i = 0; i < samples; i++) {
-                const sample = Math.sin(2 * Math.PI * frequency * i / sampleRate) * 16383;
-                buffer.writeInt16LE(sample, i * 2);
-            }
-            
-            const audioStream = require('stream').Readable({
-                read() {
-                    this.push(buffer);
-                    this.push(null); // End stream
-                }
-            });
-            
-            resource = createAudioResource(audioStream, {
-                inputType: 'raw',
+            resource = createAudioResource(ffmpeg.stdout, {
+                inputType: 'arbitrary',
                 inlineVolume: true
             });
-            console.log(`✅ Test tone generated - you should hear a beep!`);
+            
+            ffmpeg.stderr.on('data', (data) => {
+                console.log(`FFmpeg: ${data.toString().slice(0, 100)}...`);
+            });
+            
+            ffmpeg.on('close', (code) => {
+                console.log(`FFmpeg process exited with code ${code}`);
+            });
+            
+            console.log(`✅ FFmpeg audio tone started - you should hear a 440Hz beep!`);
         }
         
         // Set volume
