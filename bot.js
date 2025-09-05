@@ -40,6 +40,10 @@ db.serialize(() => {
         last_cultivation DATETIME,
         breakthrough_attempts INTEGER DEFAULT 0,
         sect TEXT DEFAULT 'None',
+        spiritual_root TEXT DEFAULT 'None',
+        root_grade TEXT DEFAULT 'Mortal',
+        inventory TEXT DEFAULT '{}',
+        sect_contribution INTEGER DEFAULT 0,
         achievements TEXT DEFAULT '[]'
     )`);
 
@@ -82,6 +86,26 @@ db.serialize(() => {
         votes TEXT,
         created_by TEXT,
         expires_at DATETIME
+    )`);
+    
+    // Cultivation sects
+    db.run(`CREATE TABLE IF NOT EXISTS cultivation_sects (
+        sect_name TEXT PRIMARY KEY,
+        description TEXT,
+        benefits TEXT DEFAULT '{}',
+        requirements TEXT DEFAULT '{}',
+        member_count INTEGER DEFAULT 0
+    )`);
+    
+    // Shop items
+    db.run(`CREATE TABLE IF NOT EXISTS cultivation_shop (
+        item_id TEXT PRIMARY KEY,
+        item_name TEXT,
+        item_type TEXT,
+        price INTEGER,
+        currency TEXT DEFAULT 'stones',
+        effects TEXT DEFAULT '{}',
+        description TEXT
     )`);
 });
 
@@ -162,6 +186,15 @@ client.on('messageCreate', async message => {
                 break;
             case 'profile':
                 await cultivation.handleProfileCommand(message, db, args);
+                break;
+            case 'root':
+                await cultivation.handleSpiritualRootCommand(message, db);
+                break;
+            case 'sect':
+                await cultivation.handleSectCommand(message, args, db);
+                break;
+            case 'shop':
+                await cultivation.handleShopCommand(message, args, db);
                 break;
             case 'lol':
                 await lolTracker.handleLolCommand(message, args, db);
@@ -245,7 +278,7 @@ async function handleHelpCommand(message) {
             { name: '🛡️ Moderation', value: '`*kick @user reason`\n`*ban @user reason`\n`*mute @user duration`\n`*unmute @user`', inline: true },
             { name: '🎵 Music', value: '`*play <song>`\n`*stop`\n`*queue`', inline: true },
             { name: '📊 Polls', value: '`*poll "Question" "Option1" "Option2"`\n`*reactionrole <emoji> <@role>`', inline: true },
-            { name: '⚔️ Cultivation Game', value: '`*cultivate`\n`*breakthrough`\n`*profile`', inline: true },
+            { name: '⚔️ Cultivation Game', value: '`*cultivate`\n`*breakthrough`\n`*profile`\n`*root`\n`*sect`\n`*shop`', inline: true },
             { name: '🎮 League of Legends', value: '`*lol <summoner> <region>`\n`*rank [@user]`', inline: true },
             { name: '⚙️ Utility', value: '`*ping`\n`*help`', inline: true }
         )

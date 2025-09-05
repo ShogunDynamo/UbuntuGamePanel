@@ -226,26 +226,346 @@ async function handleProfileCommand(message, db, args) {
     });
 }
 
-// Cultivation shop system
-async function handleShopCommand(message, db) {
-    const embed = new EmbedBuilder()
-        .setTitle('🏪 Cultivation Shop')
-        .setColor('#ffd700')
-        .setDescription('Exchange spiritual stones for powerful items!')
-        .addFields(
-            { name: '🧪 Qi Restoration Pill', value: '50 Stones - Restore 200 Qi', inline: true },
-            { name: '💊 Breakthrough Pill', value: '100 Stones - +10% breakthrough success', inline: true },
-            { name: '⚔️ Sect Token', value: '500 Stones - Join a cultivation sect', inline: true }
-        );
+// Spiritual Roots System
+const SPIRITUAL_ROOTS = {
+    'Fire': { 
+        name: 'Fire Root', 
+        color: '#FF4500', 
+        bonuses: { cultivation_speed: 1.2, breakthrough_chance: 0.1 },
+        description: 'Grants mastery over flames and increases cultivation speed'
+    },
+    'Water': { 
+        name: 'Water Root', 
+        color: '#4169E1', 
+        bonuses: { qi_regen: 1.5, healing: 0.2 },
+        description: 'Enhances qi regeneration and provides healing abilities'
+    },
+    'Earth': { 
+        name: 'Earth Root', 
+        color: '#8B4513', 
+        bonuses: { defense: 1.3, resource_find: 0.15 },
+        description: 'Increases defensive power and resource discovery'
+    },
+    'Wood': { 
+        name: 'Wood Root', 
+        color: '#228B22', 
+        bonuses: { growth: 1.4, poison_resist: 1.0 },
+        description: 'Accelerates growth and grants poison immunity'
+    },
+    'Metal': { 
+        name: 'Metal Root', 
+        color: '#C0C0C0', 
+        bonuses: { weapon_mastery: 1.5, crit_chance: 0.1 },
+        description: 'Enhances weapon skills and critical strike chance'
+    },
+    'Lightning': { 
+        name: 'Lightning Root', 
+        color: '#9400D3', 
+        bonuses: { speed: 1.8, breakthrough_chance: 0.15 },
+        description: 'Legendary root granting incredible speed and power'
+    },
+    'Ice': { 
+        name: 'Ice Root', 
+        color: '#00CED1', 
+        bonuses: { control: 1.6, qi_efficiency: 1.3 },
+        description: 'Rare root providing exceptional qi control'
+    },
+    'Void': { 
+        name: 'Void Root', 
+        color: '#4B0082', 
+        bonuses: { all_stats: 1.5, legendary_luck: 0.05 },
+        description: 'Mythical root that enhances all aspects of cultivation'
+    }
+};
+
+const ROOT_GRADES = {
+    'Mortal': { multiplier: 1.0, color: '#808080', rarity: 0.6 },
+    'Earth': { multiplier: 1.2, color: '#8B4513', rarity: 0.25 },
+    'Heaven': { multiplier: 1.5, color: '#FFD700', rarity: 0.1 },
+    'Divine': { multiplier: 2.0, color: '#FF1493', rarity: 0.04 },
+    'Primordial': { multiplier: 3.0, color: '#9400D3', rarity: 0.01 }
+};
+
+// Cultivation Sects
+const CULTIVATION_SECTS = {
+    'Azure Dragon Sect': {
+        description: 'Masters of water and ice techniques, known for their defensive prowess',
+        benefits: { qi_regen: 1.3, defense_bonus: 1.2, breakthrough_bonus: 0.05 },
+        requirements: { level: 20, stones: 100 },
+        element_affinity: ['Water', 'Ice']
+    },
+    'Crimson Phoenix Clan': {
+        description: 'Fire cultivators with explosive offensive capabilities',
+        benefits: { attack_power: 1.4, cultivation_speed: 1.2, stone_bonus: 0.1 },
+        requirements: { level: 20, stones: 100 },
+        element_affinity: ['Fire', 'Lightning']
+    },
+    'Jade Mountain Sect': {
+        description: 'Earth element masters focused on stability and growth',
+        benefits: { resource_bonus: 1.5, stability: 1.3, longevity: 1.1 },
+        requirements: { level: 20, stones: 100 },
+        element_affinity: ['Earth', 'Wood']
+    },
+    'Void Palace': {
+        description: 'Elite sect for those with rare void affinities',
+        benefits: { all_bonuses: 1.3, legendary_luck: 0.1, prestige: 2.0 },
+        requirements: { level: 50, stones: 500, root: 'Void' },
+        element_affinity: ['Void']
+    },
+    'Wandering Immortals': {
+        description: 'Independent cultivators who forge their own path',
+        benefits: { freedom: 1.5, unique_techniques: 1.2, solo_bonus: 1.4 },
+        requirements: { level: 10, stones: 50 },
+        element_affinity: ['Any']
+    }
+};
+
+// Cultivation Shop Items
+const SHOP_ITEMS = {
+    // Pills
+    'qi_pill': { name: 'Qi Recovery Pill', type: 'consumable', price: 5, currency: 'stones', effects: { qi_restore: 50 }, description: 'Restores 50 Qi points instantly' },
+    'breakthrough_pill': { name: 'Breakthrough Pill', type: 'consumable', price: 20, currency: 'stones', effects: { breakthrough_chance: 0.2 }, description: 'Increases breakthrough success chance by 20%' },
+    'foundation_pill': { name: 'Foundation Strengthening Pill', type: 'consumable', price: 50, currency: 'stones', effects: { foundation_boost: 1.5 }, description: 'Strengthens cultivation foundation permanently' },
     
-    message.reply({ embeds: [embed] });
+    // Artifacts
+    'meditation_mat': { name: 'Spiritual Meditation Mat', type: 'artifact', price: 100, currency: 'stones', effects: { cultivation_speed: 1.3 }, description: 'Increases cultivation efficiency by 30%' },
+    'qi_crystal': { name: 'Qi Gathering Crystal', type: 'artifact', price: 200, currency: 'stones', effects: { qi_capacity: 1.5 }, description: 'Increases maximum Qi capacity by 50%' },
+    'void_pendant': { name: 'Void Pendant', type: 'artifact', price: 1000, currency: 'stones', effects: { void_mastery: 1.8 }, description: 'Legendary artifact enhancing void cultivation' },
+    
+    // Techniques
+    'swift_cultivation': { name: 'Swift Cultivation Technique', type: 'technique', price: 300, currency: 'stones', effects: { speed_bonus: 1.4 }, description: 'Advanced technique for faster cultivation' },
+    'iron_body': { name: 'Iron Body Method', type: 'technique', price: 250, currency: 'stones', effects: { defense: 1.6 }, description: 'Body strengthening technique for better defense' }
+};
+
+// Spiritual Root Assignment
+async function handleSpiritualRootCommand(message, db) {
+    const userId = message.author.id;
+    
+    db.get(`SELECT * FROM cultivation_users WHERE user_id = ?`, [userId], async (err, user) => {
+        if (err || !user) {
+            return message.reply('❌ You must start cultivating first! Use `*cultivate`');
+        }
+        
+        if (user.spiritual_root !== 'None') {
+            const root = SPIRITUAL_ROOTS[user.spiritual_root];
+            const grade = ROOT_GRADES[user.root_grade];
+            
+            const embed = new EmbedBuilder()
+                .setTitle('🌟 Your Spiritual Root')
+                .setColor(root.color)
+                .addFields(
+                    { name: '🔮 Root Type', value: root.name, inline: true },
+                    { name: '⭐ Grade', value: user.root_grade, inline: true },
+                    { name: '📈 Multiplier', value: `${grade.multiplier}x`, inline: true },
+                    { name: '📜 Description', value: root.description, inline: false }
+                );
+            
+            return message.reply({ embeds: [embed] });
+        }
+        
+        // Assign new spiritual root
+        const rootTypes = Object.keys(SPIRITUAL_ROOTS);
+        const gradeTypes = Object.keys(ROOT_GRADES);
+        
+        // Determine root rarity
+        let selectedGrade = 'Mortal';
+        const luckRoll = Math.random();
+        
+        for (const [grade, data] of Object.entries(ROOT_GRADES)) {
+            if (luckRoll <= data.rarity) {
+                selectedGrade = grade;
+                break;
+            }
+        }
+        
+        // Higher grade = better chance for rare roots
+        const gradeMultiplier = ROOT_GRADES[selectedGrade].multiplier;
+        let selectedRoot;
+        
+        if (gradeMultiplier >= 2.0 && Math.random() < 0.3) {
+            selectedRoot = ['Lightning', 'Ice', 'Void'][Math.floor(Math.random() * 3)];
+        } else {
+            selectedRoot = rootTypes[Math.floor(Math.random() * 5)]; // First 5 are common
+        }
+        
+        db.run(`UPDATE cultivation_users SET spiritual_root = ?, root_grade = ? WHERE user_id = ?`, 
+               [selectedRoot, selectedGrade, userId]);
+        
+        const root = SPIRITUAL_ROOTS[selectedRoot];
+        const grade = ROOT_GRADES[selectedGrade];
+        
+        const embed = new EmbedBuilder()
+            .setTitle('🌟 Spiritual Root Awakened!')
+            .setColor(root.color)
+            .setDescription('Your spiritual root has been awakened by the heavens!')
+            .addFields(
+                { name: '🔮 Root Type', value: root.name, inline: true },
+                { name: '⭐ Grade', value: selectedGrade, inline: true },
+                { name: '📈 Power Multiplier', value: `${grade.multiplier}x`, inline: true },
+                { name: '🎯 Special Abilities', value: root.description, inline: false }
+            )
+            .setFooter({ text: 'Your cultivation path is now determined by your spiritual root!' });
+        
+        message.reply({ embeds: [embed] });
+    });
+}
+
+// Sect System
+async function handleSectCommand(message, args, db) {
+    const userId = message.author.id;
+    
+    if (!args.length) {
+        const embed = new EmbedBuilder()
+            .setTitle('🏛️ Cultivation Sects')
+            .setColor('#FFD700')
+            .setDescription('Available sects for cultivation disciples:')
+            .setFooter({ text: 'Use `*sect join <sect_name>` to join a sect' });
+        
+        for (const [name, sect] of Object.entries(CULTIVATION_SECTS)) {
+            embed.addFields({
+                name: `⚔️ ${name}`,
+                value: `${sect.description}\nRequirements: Level ${sect.requirements.level}, ${sect.requirements.stones} stones`,
+                inline: false
+            });
+        }
+        
+        return message.reply({ embeds: [embed] });
+    }
+    
+    const subcommand = args[0].toLowerCase();
+    
+    if (subcommand === 'join') {
+        const sectName = args.slice(1).join(' ');
+        const sect = CULTIVATION_SECTS[sectName];
+        
+        if (!sect) {
+            return message.reply('❌ Sect not found! Use `*sect` to see available sects.');
+        }
+        
+        db.get(`SELECT * FROM cultivation_users WHERE user_id = ?`, [userId], async (err, user) => {
+            if (err || !user) {
+                return message.reply('❌ You must start cultivating first! Use `*cultivate`');
+            }
+            
+            if (user.sect !== 'None') {
+                return message.reply('❌ You are already a member of a sect! Leave your current sect first.');
+            }
+            
+            if (user.cultivation_level < sect.requirements.level) {
+                return message.reply(`❌ You need to reach level ${sect.requirements.level} to join this sect!`);
+            }
+            
+            if (user.spiritual_stones < sect.requirements.stones) {
+                return message.reply(`❌ You need ${sect.requirements.stones} spiritual stones to join this sect!`);
+            }
+            
+            if (sect.requirements.root && user.spiritual_root !== sect.requirements.root) {
+                return message.reply(`❌ This sect requires a ${sect.requirements.root} spiritual root!`);
+            }
+            
+            db.run(`UPDATE cultivation_users SET sect = ?, spiritual_stones = spiritual_stones - ? WHERE user_id = ?`,
+                   [sectName, sect.requirements.stones, userId]);
+            
+            const embed = new EmbedBuilder()
+                .setTitle('🏛️ Sect Joined!')
+                .setColor('#00ff00')
+                .setDescription(`Welcome to ${sectName}!`)
+                .addFields(
+                    { name: '📜 Description', value: sect.description, inline: false },
+                    { name: '🎁 Benefits', value: Object.keys(sect.benefits).join(', '), inline: false }
+                )
+                .setFooter({ text: 'Your cultivation journey begins anew with your sect!' });
+            
+            message.reply({ embeds: [embed] });
+        });
+    }
+}
+
+// Enhanced Cultivation Shop
+async function handleShopCommand(message, args, db) {
+    const userId = message.author.id;
+    
+    if (!args.length) {
+        const embed = new EmbedBuilder()
+            .setTitle('🏪 Cultivation Shop')
+            .setColor('#FFD700')
+            .setDescription('Welcome to the Immortal Merchant\'s shop!')
+            .setFooter({ text: 'Use `*shop buy <item_id>` to purchase items' });
+        
+        const categories = {
+            'Pills': Object.entries(SHOP_ITEMS).filter(([id, item]) => item.type === 'consumable'),
+            'Artifacts': Object.entries(SHOP_ITEMS).filter(([id, item]) => item.type === 'artifact'),
+            'Techniques': Object.entries(SHOP_ITEMS).filter(([id, item]) => item.type === 'technique')
+        };
+        
+        for (const [category, items] of Object.entries(categories)) {
+            let itemText = '';
+            for (const [id, item] of items) {
+                itemText += `\`${id}\` - ${item.name} (${item.price} ${item.currency})\n`;
+            }
+            if (itemText) {
+                embed.addFields({ name: `💊 ${category}`, value: itemText, inline: false });
+            }
+        }
+        
+        return message.reply({ embeds: [embed] });
+    }
+    
+    const subcommand = args[0].toLowerCase();
+    
+    if (subcommand === 'buy') {
+        const itemId = args[1];
+        const item = SHOP_ITEMS[itemId];
+        
+        if (!item) {
+            return message.reply('❌ Item not found! Use `*shop` to see available items.');
+        }
+        
+        db.get(`SELECT * FROM cultivation_users WHERE user_id = ?`, [userId], async (err, user) => {
+            if (err || !user) {
+                return message.reply('❌ You must start cultivating first! Use `*cultivate`');
+            }
+            
+            if (user.spiritual_stones < item.price) {
+                return message.reply(`❌ You need ${item.price} spiritual stones to buy ${item.name}!`);
+            }
+            
+            let inventory = {};
+            try {
+                inventory = JSON.parse(user.inventory || '{}');
+            } catch (e) {
+                inventory = {};
+            }
+            
+            inventory[itemId] = (inventory[itemId] || 0) + 1;
+            
+            db.run(`UPDATE cultivation_users SET spiritual_stones = spiritual_stones - ?, inventory = ? WHERE user_id = ?`,
+                   [item.price, JSON.stringify(inventory), userId]);
+            
+            const embed = new EmbedBuilder()
+                .setTitle('🛒 Purchase Successful!')
+                .setColor('#00ff00')
+                .addFields(
+                    { name: '📦 Item', value: item.name, inline: true },
+                    { name: '💰 Cost', value: `${item.price} ${item.currency}`, inline: true },
+                    { name: '📜 Description', value: item.description, inline: false }
+                );
+            
+            message.reply({ embeds: [embed] });
+        });
+    }
 }
 
 module.exports = {
     handleCultivateCommand,
     handleBreakthroughCommand,
     handleProfileCommand,
+    handleSpiritualRootCommand,
+    handleSectCommand,
     handleShopCommand,
     getCurrentRealm,
-    CULTIVATION_REALMS
+    CULTIVATION_REALMS,
+    SPIRITUAL_ROOTS,
+    CULTIVATION_SECTS,
+    SHOP_ITEMS
 };
