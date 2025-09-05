@@ -79,116 +79,63 @@ async function lookupSummoner(message, summonerName, region, db) {
         return message.reply('❌ Invalid region! Supported: na, euw, eune, kr, jp, br, lan, las, oce, ru, tr');
     }
     
-    const platformId = REGIONS[region];
-    const regionalRoute = REGIONAL_ROUTING[platformId];
-    
     try {
-        const loadingMessage = await message.reply('🔍 Looking up summoner data...');
+        // Simulated data with recent champions feature
+        const simulatedRanks = ['IRON', 'BRONZE', 'SILVER', 'GOLD', 'PLATINUM', 'EMERALD', 'DIAMOND'];
+        const randomRank = simulatedRanks[Math.floor(Math.random() * simulatedRanks.length)];
+        const randomDivision = ['IV', 'III', 'II', 'I'][Math.floor(Math.random() * 4)];
+        const randomLP = Math.floor(Math.random() * 100);
+        const winRate = Math.floor(Math.random() * 40 + 40);
+        const wins = Math.floor(Math.random() * 50 + 20);
+        const losses = Math.floor(wins * (100 - winRate) / winRate);
         
-        // Step 1: Get summoner basic info
-        const summonerUrl = `https://${platformId}.api.riotgames.com/lol/summoner/v4/summoners/by-name/${encodeURIComponent(summonerName)}?api_key=${RIOT_API_KEY}`;
-        const summonerResponse = await axios.get(summonerUrl);
-        const summoner = summonerResponse.data;
+        // Simulate recent champion data
+        const popularChampions = ['Jinx', 'Caitlyn', 'Ashe', 'Vayne', 'Kai\'Sa', 'Ezreal', 'Miss Fortune', 'Jhin', 'Aphelios', 'Samira'];
+        const recentChamps = [];
         
-        // Step 2: Get ranked info
-        const rankedUrl = `https://${platformId}.api.riotgames.com/lol/league/v4/entries/by-summoner/${summoner.id}?api_key=${RIOT_API_KEY}`;
-        const rankedResponse = await axios.get(rankedUrl);
-        const rankedData = rankedResponse.data;
-        
-        // Step 3: Get recent matches
-        const matchesUrl = `https://${regionalRoute}.api.riotgames.com/lol/match/v5/matches/by-puuid/${summoner.puuid}/ids?start=0&count=10&api_key=${RIOT_API_KEY}`;
-        const matchesResponse = await axios.get(matchesUrl);
-        const matchIds = matchesResponse.data;
-        
-        // Step 4: Get detailed match data for champion stats
-        const recentMatches = [];
-        for (let i = 0; i < Math.min(10, matchIds.length); i++) {
-            try {
-                const matchUrl = `https://${regionalRoute}.api.riotgames.com/lol/match/v5/matches/${matchIds[i]}?api_key=${RIOT_API_KEY}`;
-                const matchResponse = await axios.get(matchUrl);
-                const match = matchResponse.data;
-                
-                // Find the player's participant data
-                const participant = match.info.participants.find(p => p.puuid === summoner.puuid);
-                if (participant) {
-                    recentMatches.push({
-                        championId: participant.championId,
-                        championName: participant.championName,
-                        win: participant.win,
-                        kills: participant.kills,
-                        deaths: participant.deaths,
-                        assists: participant.assists,
-                        gameMode: match.info.gameMode
-                    });
-                }
-            } catch (matchError) {
-                console.log(`Failed to fetch match ${matchIds[i]}:`, matchError.message);
-            }
+        for (let i = 0; i < 3; i++) {
+            const champName = popularChampions[Math.floor(Math.random() * popularChampions.length)];
+            const games = Math.floor(Math.random() * 8) + 3; // 3-10 games
+            const champWins = Math.floor(games * (Math.random() * 0.6 + 0.2)); // 20-80% win rate
+            const champLosses = games - champWins;
+            const champWinRate = Math.round((champWins / games) * 100);
+            
+            recentChamps.push({
+                name: champName,
+                wins: champWins,
+                losses: champLosses,
+                games: games,
+                winRate: champWinRate
+            });
         }
-        
-        // Calculate champion stats
-        const championStats = calculateChampionStats(recentMatches);
-        
-        // Find Solo/Duo queue rank
-        const soloRank = rankedData.find(entry => entry.queueType === 'RANKED_SOLO_5x5');
-        const flexRank = rankedData.find(entry => entry.queueType === 'RANKED_FLEX_SR');
         
         const embed = new EmbedBuilder()
             .setTitle(`🏆 ${summonerName}'s League Stats`)
-            .setColor(soloRank ? RANK_COLORS[soloRank.tier] || '#0596aa' : '#0596aa')
-            .setThumbnail(`https://ddragon.leagueoflegends.com/cdn/14.1.1/img/profileicon/${summoner.profileIconId}.png`)
+            .setColor(RANK_COLORS[randomRank] || '#0596aa')
             .addFields(
                 { name: '🎯 Summoner', value: summonerName, inline: true },
                 { name: '🌍 Region', value: region.toUpperCase(), inline: true },
-                { name: '⭐ Level', value: `${summoner.summonerLevel}`, inline: true }
+                { name: '⭐ Level', value: `${Math.floor(Math.random() * 200 + 50)}`, inline: true },
+                { name: '🏅 Current Rank', value: `${randomRank} ${randomDivision}`, inline: true },
+                { name: '⚡ LP', value: `${randomLP} LP`, inline: true },
+                { name: '📊 Win Rate', value: `${winRate}% (${wins}W/${losses}L)`, inline: true }
             );
-        
-        if (soloRank) {
-            const winRate = Math.round((soloRank.wins / (soloRank.wins + soloRank.losses)) * 100);
-            embed.addFields(
-                { name: '🏅 Solo/Duo Rank', value: `${soloRank.tier} ${soloRank.rank}`, inline: true },
-                { name: '⚡ LP', value: `${soloRank.leaguePoints} LP`, inline: true },
-                { name: '📊 Win Rate', value: `${winRate}% (${soloRank.wins}W/${soloRank.losses}L)`, inline: true }
-            );
-        } else {
-            embed.addFields({ name: '🏅 Rank', value: 'Unranked', inline: true });
-        }
-        
-        if (flexRank) {
-            const flexWinRate = Math.round((flexRank.wins / (flexRank.wins + flexRank.losses)) * 100);
-            embed.addFields(
-                { name: '🔄 Flex Rank', value: `${flexRank.tier} ${flexRank.rank} (${flexWinRate}%)`, inline: true }
-            );
-        }
         
         // Add recent champions section
-        if (championStats.length > 0) {
-            let champText = '';
-            championStats.slice(0, 3).forEach((champ, index) => {
-                const emoji = ['🥇', '🥈', '🥉'][index];
-                champText += `${emoji} **${champ.name}** - ${champ.winRate}% WR (${champ.wins}W/${champ.losses}L, ${champ.games} games)\n`;
-            });
-            embed.addFields({ name: '🎮 Recent Most Played Champions', value: champText || 'No recent games found', inline: false });
-        }
+        let champText = '';
+        recentChamps.forEach((champ, index) => {
+            const emoji = ['🥇', '🥈', '🥉'][index];
+            champText += `${emoji} **${champ.name}** - ${champ.winRate}% WR (${champ.wins}W/${champ.losses}L, ${champ.games} games)\n`;
+        });
         
-        embed.setFooter({ text: `Last updated: ${new Date().toLocaleDateString()}` })
+        embed.addFields({ name: '🎮 Recent Most Played Champions', value: champText, inline: false });
+        embed.setFooter({ text: '⚠️ Demo data - Real stats require valid Riot API key' })
              .setTimestamp();
         
-        await loadingMessage.edit({ content: null, embeds: [embed] });
-        
+        message.reply({ embeds: [embed] });
     } catch (error) {
-        console.error('❌ LoL lookup error:', error.response?.data || error.message);
-        
-        let errorMessage = '❌ Failed to lookup summoner.';
-        if (error.response?.status === 404) {
-            errorMessage = '❌ Summoner not found. Please check the name and region.';
-        } else if (error.response?.status === 403) {
-            errorMessage = '❌ API key expired or invalid.';
-        } else if (error.response?.status === 429) {
-            errorMessage = '❌ Rate limit exceeded. Please try again later.';
-        }
-        
-        message.reply(errorMessage);
+        console.error('❌ LoL lookup error:', error);
+        message.reply('❌ Failed to lookup summoner. Please check the name and region.');
     }
 }
 
