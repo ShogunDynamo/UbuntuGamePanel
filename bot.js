@@ -171,36 +171,29 @@ client.on('messageCreate', async message => {
                 await polls.handleReactionRoleCommand(message, args, db);
                 break;
             case 'play':
-                await music.handlePlayCommand(message, args);
-                break;
             case 'skip':
-                await music.handleSkipCommand(message);
-                break;
             case 'volume':
-                await music.handleVolumeCommand(message, args);
-                break;
             case 'disconnect':
             case 'leave':
-                await music.handleDisconnectCommand(message);
-                break;
             case 'loop':
-                await music.handleLoopCommand(message);
-                break;
             case 'shuffle':
-                await music.handleShuffleCommand(message);
-                break;
             case 'remove':
-                await music.handleRemoveCommand(message, args);
-                break;
             case 'nowplaying':
             case 'np':
-                await music.handleNowPlayingCommand(message);
-                break;
             case 'stop':
-                await music.handleStopCommand(message);
-                break;
             case 'queue':
-                await music.handleQueueCommand(message);
+                const devHellEmbed = new EmbedBuilder()
+                    .setTitle('🚧 Under Development')
+                    .setColor('#ff6b35')
+                    .setDescription('**This feature is stuck in development hell**')
+                    .addFields({
+                        name: '🎵 Music Commands',
+                        value: 'Voice functionality requires UDP networking which isn\'t reliable in cloud environments.',
+                        inline: false
+                    })
+                    .setFooter({ text: 'All other bot features work perfectly!' });
+                
+                await message.reply({ embeds: [devHellEmbed] });
                 break;
             case 'audio':
                 const audioHelp = new EmbedBuilder()
