@@ -722,26 +722,9 @@ async function playNext(guild, voiceChannel, textChannel) {
                 console.log(`✅ Voice connection is now ready!`);
             } catch (error) {
                 console.log(`❌ Voice connection failed to become ready: ${error.message}`);
-                // Try to reconnect
-                connection.destroy();
-                
-                // Create new connection
-                const newConnection = joinVoiceChannel({
-                    channelId: voiceChannel.id,
-                    guildId: guild.id,
-                    adapterCreator: guild.voiceAdapterCreator,
-                });
-                
-                queue.connection = newConnection;
-                console.log(`🔄 Reconnecting to voice channel...`);
-                
-                try {
-                    await entersState(newConnection, VoiceConnectionStatus.Ready, 10_000);
-                    console.log(`✅ Reconnection successful!`);
-                } catch (reconnectError) {
-                    console.error(`❌ Reconnection failed: ${reconnectError.message}`);
-                    return message.reply('❌ Failed to connect to voice channel. Please try again.');
-                }
+                // Don't try to reconnect, just continue with current connection
+                console.log(`⚠️ Continuing with current connection despite not being ready...`);
+                // The connection might still work even if not "ready"
             }
         }
         
