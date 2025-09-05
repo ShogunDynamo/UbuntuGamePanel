@@ -676,9 +676,31 @@ async function playNext(guild, voiceChannel, textChannel) {
         console.log(`🔗 Voice connection state: ${connection.state.status}`);
         console.log(`🎮 Player state: ${queue.player.state.status}`);
         
+        // Ensure connection is ready before playing
+        if (connection.state.status !== 'ready') {
+            console.log(`⏳ Waiting for voice connection to be ready...`);
+            connection.on('stateChange', (oldState, newState) => {
+                console.log(`🔗 Connection state: ${oldState.status} -> ${newState.status}`);
+                if (newState.status === 'ready') {
+                    console.log(`✅ Voice connection is ready!`);
+                }
+            });
+        }
+        
         // Add player event listeners to debug audio playback
         queue.player.on('stateChange', (oldState, newState) => {
             console.log(`🎮 Player state changed: ${oldState.status} -> ${newState.status}`);
+            
+            // Handle autopaused state - try to resume
+            if (newState.status === 'autopaused') {
+                console.log(`🔄 Audio was autopaused, attempting to resume...`);
+                setTimeout(() => {
+                    if (queue.player.state.status === 'autopaused') {
+                        queue.player.unpause();
+                        console.log(`▶️ Resumed audio playback`);
+                    }
+                }, 1000);
+            }
         });
         
         queue.player.on('error', error => {
