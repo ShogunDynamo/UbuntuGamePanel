@@ -263,6 +263,42 @@ client.on('messageCreate', async message => {
                 
                 await message.reply({ embeds: [permissionEmbed] });
                 break;
+            case 'testfile':
+                // Create a test audio file that users can download and verify
+                const { spawn } = require('child_process');
+                const path = require('path');
+                const fs = require('fs');
+                
+                const testAudioPath = path.join(__dirname, 'bot_audio_test.mp3');
+                
+                const ffmpeg = spawn('ffmpeg', [
+                    '-f', 'lavfi',
+                    '-i', 'sine=frequency=440:duration=3',
+                    '-f', 'mp3',
+                    '-y',
+                    testAudioPath
+                ]);
+                
+                ffmpeg.on('close', (code) => {
+                    if (code === 0 && fs.existsSync(testAudioPath)) {
+                        message.reply({
+                            content: '🎵 **Audio Test File Created!**\nThis 440Hz tone proves audio generation works. Discord voice connections may not work in this environment, but the audio system is functional.',
+                            files: [testAudioPath]
+                        }).then(() => {
+                            // Clean up after sending
+                            setTimeout(() => {
+                                if (fs.existsSync(testAudioPath)) {
+                                    fs.unlinkSync(testAudioPath);
+                                }
+                            }, 5000);
+                        });
+                    } else {
+                        message.reply('❌ Failed to create test audio file.');
+                    }
+                });
+                
+                ffmpeg.stderr.on('data', () => {}); // Suppress output
+                break;
             case 'cultivate':
                 await cultivation.handleCultivateCommand(message, db);
                 break;

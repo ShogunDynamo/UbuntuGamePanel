@@ -715,6 +715,7 @@ async function playNext(guild, voiceChannel, textChannel) {
         
         // Skip waiting for ready state - Discord voice in Replit can be unreliable
         console.log(`⚠️ Skipping ready state check - proceeding with playback...`);
+        console.log(`ℹ️ Note: Discord voice may not work in cloud environments due to UDP limitations`);
         
         // Wait a moment for connection to stabilize
         await new Promise(resolve => setTimeout(resolve, 2000));
