@@ -155,8 +155,29 @@ async function handlePlayCommand(message, args) {
     try {
         let trackInfo;
         
-        // Check if it's a YouTube URL
-        if (query.includes('youtube.com/watch') || query.includes('youtu.be/')) {
+        // Check if it's a direct URL (SoundCloud, YouTube, or direct audio)
+        if (query.includes('soundcloud.com/')) {
+            console.log(`🌊 SoundCloud link detected: ${query}`);
+            trackInfo = {
+                title: query.split('/').pop() || 'SoundCloud Track',
+                url: query,
+                duration: 180, // Default duration for SoundCloud
+                thumbnail: null,
+                channel: 'SoundCloud'
+            };
+        }
+        else if (query.match(/\.(mp3|wav|ogg|m4a|aac|flac)(\?.*)?$/i)) {
+            console.log(`🎧 Direct audio URL detected: ${query}`);
+            const filename = query.split('/').pop().split('?')[0];
+            trackInfo = {
+                title: filename || 'Audio File',
+                url: query,
+                duration: 180, // Default duration for direct audio
+                thumbnail: null,
+                channel: 'Direct Audio'
+            };
+        }
+        else if (query.includes('youtube.com/watch') || query.includes('youtu.be/')) {
             // Extract video ID and get info via API
             const videoId = query.match(/(?:youtube\.com\/watch\?v=|youtu\.be\/)([^&\n?#]+)/)?.[1];
             if (videoId) {
@@ -177,7 +198,8 @@ async function handlePlayCommand(message, args) {
                 }
             }
         } else {
-            // Search YouTube using the official API
+            // Search YouTube using the official API only if not a direct URL
+            console.log(`🔍 Searching YouTube for: ${query}`);
             trackInfo = await searchYouTube(query);
         }
         
