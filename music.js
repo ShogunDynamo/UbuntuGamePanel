@@ -654,12 +654,27 @@ async function playNext(guild, voiceChannel, textChannel) {
             ffmpeg.on('close', (code) => {
                 console.log(`✅ Test audio file created with code ${code}`);
                 
-                // Now create audio resource from file
+                // Now create audio resource using FFmpeg for Discord compatibility
                 if (fs.existsSync(audioFile)) {
-                    resource = createAudioResource(audioFile, {
+                    // Use FFmpegPCMAudio for better Discord voice compatibility
+                    const { spawn } = require('child_process');
+                    
+                    const ffmpeg = spawn('ffmpeg', [
+                        '-i', audioFile,
+                        '-f', 's16le',
+                        '-ar', '48000',
+                        '-ac', '2',
+                        '-'
+                    ]);
+                    
+                    resource = createAudioResource(ffmpeg.stdout, {
+                        inputType: 'raw',
                         inlineVolume: true
                     });
-                    console.log(`🎵 Audio resource created from file`);
+                    
+                    ffmpeg.stderr.on('data', () => {}); // Suppress output
+                    
+                    console.log(`🎵 Audio resource created using FFmpeg PCM stream`);
                 } else {
                     console.error(`❌ Test audio file not found`);
                 }
