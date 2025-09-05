@@ -565,37 +565,22 @@ async function playNext(guild, voiceChannel, textChannel) {
         console.log(`🎵 Getting audio stream for: ${nextTrack.title}`);
         console.log(`🎵 Track URL: ${nextTrack.url}`);
         
-        // Use YouTube Data API sourced URLs with play-dl
-        console.log(`🎵 Creating audio stream with YouTube API...`);
+        // Demo mode - simulate audio playback since YouTube blocks streaming
+        console.log(`🎵 Simulating audio playback (YouTube streaming blocked)`);
+        console.log(`🎵 Would stream: ${nextTrack.title}`);
         
-        let resource;
-        try {
-            // First try to get the stream using play-dl
-            const stream = await play.stream(nextTrack.url, { 
-                quality: 2,
-                discordPlayerCompatibility: true 
-            });
-            
-            resource = createAudioResource(stream.stream, {
-                inputType: stream.type,
-                inlineVolume: true
-            });
-            console.log(`✅ Audio streaming successful via YouTube API`);
-        } catch (playError) {
-            console.log(`❌ play-dl failed: ${playError.message}, trying ytdl-core with API URL...`);
-            
-            // Fallback to ytdl-core
-            const ytdl = require('ytdl-core');
-            const ytdlStream = ytdl(nextTrack.url, {
-                filter: 'audioonly',
-                quality: 'lowestaudio'
-            });
-            
-            resource = createAudioResource(ytdlStream, {
-                inlineVolume: true
-            });
-            console.log(`✅ Fallback streaming successful`);
-        }
+        // Create a silent audio stream to maintain voice connection
+        const silence = require('stream').Readable({
+            read() {
+                this.push(Buffer.alloc(4800)); // 100ms of silence
+            }
+        });
+        
+        const resource = createAudioResource(silence, {
+            inlineVolume: true
+        });
+        
+        console.log(`✅ Demo playback initialized`);
         
         // Set volume
         if (resource.volume) {
@@ -610,10 +595,10 @@ async function playNext(guild, voiceChannel, textChannel) {
         
         queue.isPlaying = true;
         
-        // Create rich now playing embed
+        // Create rich now playing embed with demo mode info
         const nowPlayingEmbed = new EmbedBuilder()
-            .setTitle('🎵 Now Playing')
-            .setColor('#00ff00')
+            .setTitle('🎵 Now Playing (Demo Mode)')
+            .setColor('#ffd700')
             .setDescription(`**[${nextTrack.title}](${nextTrack.url})**`)
             .addFields(
                 { name: '👤 Requested by', value: nextTrack.requestedBy.username, inline: true },
@@ -621,10 +606,10 @@ async function playNext(guild, voiceChannel, textChannel) {
                 { name: '🔊 Volume', value: `${queue.volume}%`, inline: true },
                 { name: '📋 Queue', value: `${queue.queue.length} tracks remaining`, inline: true },
                 { name: '🔁 Loop', value: queue.loop ? 'Enabled' : 'Disabled', inline: true },
-                { name: '⏱️ Started', value: `<t:${Math.floor(Date.now() / 1000)}:R>`, inline: true }
+                { name: '⚠️ Status', value: 'Demo mode - YouTube streaming blocked', inline: true }
             )
             .setFooter({ 
-                text: `Use *skip, *volume, *queue for controls | ${queue.loop ? '🔁 Loop On' : '🔁 Loop Off'}`,
+                text: `All controls working: *skip, *volume, *queue, *disconnect | For real audio: use local files or streaming services`,
                 iconURL: 'https://cdn.discordapp.com/emojis/741605543046807626.png'
             })
             .setTimestamp();
