@@ -613,19 +613,20 @@ async function playNext(guild, voiceChannel, textChannel) {
             
             const { spawn } = require('child_process');
             
-            // Use FFmpeg with exact Discord voice specs
+            // Use FFmpeg with Discord-compatible audio settings
             const ffmpeg = spawn('ffmpeg', [
                 '-f', 'lavfi',
                 '-i', 'sine=frequency=440:duration=10',
-                '-f', 's16le',        // Raw PCM 16-bit little-endian
-                '-ar', '48000',       // 48kHz sample rate (Discord requirement)
+                '-f', 'opus',         // Use Opus codec (Discord's native format)
+                '-ar', '48000',       // 48kHz sample rate (Discord requirement)  
                 '-ac', '2',           // Stereo (2 channels)
+                '-b:a', '128k',       // Audio bitrate
                 '-'                   // Output to stdout
             ]);
             
             resource = createAudioResource(ffmpeg.stdout, {
-                inputType: 'raw',
-                inlineVolume: false
+                inputType: 'opus',
+                inlineVolume: true
             });
             
             ffmpeg.stderr.on('data', (data) => {
@@ -659,11 +660,27 @@ async function playNext(guild, voiceChannel, textChannel) {
         
         // Play the audio and ensure connection
         queue.player.play(resource);
-        connection.subscribe(queue.player);
+        const subscription = connection.subscribe(queue.player);
         
         // Verify connection state
         console.log(`🔗 Voice connection state: ${connection.state.status}`);
         console.log(`🎮 Player state: ${queue.player.state.status}`);
+        
+        // Add player event listeners to debug audio playback
+        queue.player.on('stateChange', (oldState, newState) => {
+            console.log(`🎮 Player state changed: ${oldState.status} -> ${newState.status}`);
+        });
+        
+        queue.player.on('error', error => {
+            console.error(`❌ Audio player error: ${error.message}`);
+        });
+        
+        // Ensure subscription is active
+        if (!subscription) {
+            console.error(`❌ Failed to subscribe player to voice connection`);
+        } else {
+            console.log(`✅ Player subscribed to voice connection`);
+        }
         
         queue.isPlaying = true;
         
