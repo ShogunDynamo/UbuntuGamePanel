@@ -603,17 +603,50 @@ const PILL_SHOP = {
 };
 
 const ARTIFACT_SHOP = {
-    'spirit_sword': { name: '⚔️ Ethereal Spirit Sword', rank: 'Epic', price: 500, currency: 'stones', effects: { attack_power: 2.0 }, description: '• Ancient sword that channels spiritual energy\n• Forged in celestial flames' },
-    'cultivation_robe': { name: '👘 Heavenly Cultivation Robe', rank: 'Epic', price: 400, currency: 'stones', effects: { qi_efficiency: 1.6 }, description: '• Robes worn by ancient cultivators\n• Enhances qi flow through meridians' },
-    'spirit_ring': { name: '💍 Ring of Endless Qi', rank: 'Legendary', price: 800, currency: 'stones', effects: { qi_regeneration: 2.5 }, description: '• Legendary ring that endlessly generates Qi\n• Contains a micro spirit vein' },
-    'phoenix_feather': { name: '🪶 Phoenix Rebirth Feather', rank: 'Mythic', price: 1500, currency: 'stones', effects: { rebirth_protection: 1 }, description: '• Prevents cultivation level loss on failure\n• Blessed by the immortal phoenix' }
+    // Early Stage Artifacts (Levels 1-30)
+    'basic_sword': { name: '⚔️ Basic Spirit Sword', rank: 'Common', price: 50, requiredLevel: 1, currency: 'stones', effects: { attack_power: 1.2 }, description: '• Simple sword infused with spiritual energy\n• Good for novice cultivators' },
+    'meditation_mat': { name: '🔷 Spiritual Meditation Mat', rank: 'Rare', price: 100, requiredLevel: 10, currency: 'stones', effects: { cultivation_speed: 1.3 }, description: '• Increases cultivation efficiency by 30%\n• Woven from thousand-year silk worms' },
+    'qi_crystal': { name: '💎 Qi Gathering Crystal', rank: 'Epic', price: 200, requiredLevel: 20, currency: 'stones', effects: { qi_capacity: 1.5 }, description: '• Increases maximum Qi capacity by 50%\n• Naturally formed in ancient spirit veins' },
+    'spirit_sword': { name: '⚔️ Ethereal Spirit Sword', rank: 'Epic', price: 500, requiredLevel: 30, currency: 'stones', effects: { attack_power: 2.0 }, description: '• Ancient sword that channels spiritual energy\n• Forged in celestial flames' },
+    
+    // Mid Stage Artifacts (Levels 31-60)
+    'cultivation_robe': { name: '👘 Heavenly Cultivation Robe', rank: 'Epic', price: 400, requiredLevel: 31, currency: 'stones', effects: { qi_efficiency: 1.6 }, description: '• Robes worn by ancient cultivators\n• Enhances qi flow through meridians' },
+    'void_pendant': { name: '🌌 Void Pendant', rank: 'Legendary', price: 1000, requiredLevel: 40, currency: 'stones', effects: { void_mastery: 1.8 }, description: '• Legendary artifact enhancing void cultivation\n• Contains fragments of primordial void' },
+    'spirit_ring': { name: '💍 Ring of Endless Qi', rank: 'Legendary', price: 800, requiredLevel: 50, currency: 'stones', effects: { qi_regeneration: 2.5 }, description: '• Legendary ring that endlessly generates Qi\n• Contains a micro spirit vein' },
+    
+    // High Stage Artifacts (Levels 61-100)
+    'divine_armor': { name: '🛡️ Divine Protection Armor', rank: 'Legendary', price: 2000, requiredLevel: 61, currency: 'stones', effects: { divine_protection: 3.0 }, description: '• Armor blessed by divine beings\n• Provides protection from tribulations' },
+    'world_breaker_sword': { name: '⚡ World Breaker Sword', rank: 'Mythic', price: 5000, requiredLevel: 71, currency: 'stones', effects: { world_cutting: 5.0 }, description: '• Legendary sword that can cut through worlds\n• Forged in the heart of a dying star' },
+    'phoenix_feather': { name: '🪶 Phoenix Rebirth Feather', rank: 'Mythic', price: 1500, requiredLevel: 80, currency: 'stones', effects: { rebirth_protection: 1 }, description: '• Prevents cultivation level loss on failure\n• Blessed by the immortal phoenix' },
+    
+    // Supreme Stage Artifacts (Levels 101+)
+    'chaos_crown': { name: '👑 Crown of Primordial Chaos', rank: 'Divine', price: 25000, requiredLevel: 101, currency: 'stones', effects: { chaos_mastery: 10.0 }, description: '• Crown forged from primordial chaos\n• Grants mastery over chaotic forces' },
+    'reality_gauntlet': { name: '✊ Reality Shaping Gauntlet', rank: 'Divine', price: 50000, requiredLevel: 201, currency: 'stones', effects: { reality_control: 25.0 }, description: '• Allows manipulation of reality itself\n• Artifact of ultimate power' },
+    'source_crystal': { name: '💫 Source Realm Crystal', rank: 'Divine', price: 100000, requiredLevel: 1001, currency: 'stones', effects: { source_connection: 50.0 }, description: '• Direct connection to the source realm\n• Beyond mortal comprehension' }
 };
 
 const TECHNIQUE_SHOP = {
-    'dragon_fist': { name: '🐉 Nine Dragons Fist Technique', rank: 'Legendary', price: 600, currency: 'stones', effects: { combat_power: 2.2 }, description: '• Legendary fighting technique of the dragon clan\n• Each strike carries draconic might' },
-    'void_step': { name: '👤 Void Step Movement Art', rank: 'Epic', price: 450, currency: 'stones', effects: { agility: 2.0 }, description: '• Movement technique that bends space\n• Step through dimensions like shadows' },
-    'heaven_cultivation': { name: '📜 Heavenly Dao Cultivation Manual', rank: 'Mythic', price: 1200, currency: 'stones', effects: { enlightenment: 3.0 }, description: '• Supreme cultivation manual\n• Contains secrets of the heavenly dao' },
-    'world_tree_fruit': { name: '🌳 World Tree Sacred Fruit', rank: 'Divine', price: 5000, currency: 'stones', effects: { realm_skip: 1 }, description: '• Allows skipping to next major realm\n• Bears fruit once every thousand years' }
+    // Basic Techniques (Levels 1-30)
+    'basic_fist': { name: '👊 Basic Iron Fist', rank: 'Common', price: 100, requiredLevel: 1, currency: 'stones', effects: { combat_power: 1.3 }, description: '• Fundamental martial arts technique\n• Strengthens fists through qi circulation' },
+    'swift_cultivation': { name: '🌪️ Swift Cultivation Technique', rank: 'Rare', price: 300, requiredLevel: 10, currency: 'stones', effects: { speed_bonus: 1.4 }, description: '• Advanced technique for faster cultivation\n• Based on wind element principles' },
+    'iron_body': { name: '🛡️ Iron Body Method', rank: 'Rare', price: 250, requiredLevel: 15, currency: 'stones', effects: { defense: 1.6 }, description: '• Body strengthening technique\n• Hardens skin like divine metal' },
+    'qi_gathering': { name: '💨 Qi Gathering Method', rank: 'Epic', price: 400, requiredLevel: 25, currency: 'stones', effects: { qi_efficiency: 1.8 }, description: '• Improves qi absorption from environment\n• Ancient breathing technique' },
+    
+    // Intermediate Techniques (Levels 31-60)
+    'void_step': { name: '👤 Void Step Movement Art', rank: 'Epic', price: 450, requiredLevel: 31, currency: 'stones', effects: { agility: 2.0 }, description: '• Movement technique that bends space\n• Step through dimensions like shadows' },
+    'dragon_fist': { name: '🐉 Nine Dragons Fist Technique', rank: 'Legendary', price: 600, requiredLevel: 41, currency: 'stones', effects: { combat_power: 2.2 }, description: '• Legendary fighting technique of the dragon clan\n• Each strike carries draconic might' },
+    'phoenix_flight': { name: '🦅 Phoenix Flight Technique', rank: 'Legendary', price: 800, requiredLevel: 51, currency: 'stones', effects: { flight_mastery: 2.5 }, description: '• Allows sustained flight like the phoenix\n• Master the skies with divine grace' },
+    
+    // Advanced Techniques (Levels 61-100)
+    'heaven_cultivation': { name: '📜 Heavenly Dao Cultivation Manual', rank: 'Mythic', price: 1200, requiredLevel: 61, currency: 'stones', effects: { enlightenment: 3.0 }, description: '• Supreme cultivation manual\n• Contains secrets of the heavenly dao' },
+    'world_splitting_palm': { name: '🌍 World Splitting Palm', rank: 'Mythic', price: 2000, requiredLevel: 71, currency: 'stones', effects: { world_power: 4.0 }, description: '• Palm technique capable of splitting worlds\n• Ultimate offensive martial art' },
+    'time_freeze': { name: '⏰ Time Freeze Technique', rank: 'Mythic', price: 3000, requiredLevel: 81, currency: 'stones', effects: { time_mastery: 5.0 }, description: '• Allows manipulation of time flow\n• Stop time itself with this technique' },
+    
+    // Supreme Techniques (Levels 101+)
+    'reality_weaving': { name: '🌟 Reality Weaving Art', rank: 'Divine', price: 10000, requiredLevel: 101, currency: 'stones', effects: { reality_manipulation: 10.0 }, description: '• Weave the fabric of reality itself\n• Divine tier reality manipulation' },
+    'chaos_dominion': { name: '🌀 Chaos Dominion Technique', rank: 'Divine', price: 25000, requiredLevel: 301, currency: 'stones', effects: { chaos_control: 25.0 }, description: '• Complete mastery over chaotic forces\n• Command the primordial chaos' },
+    'source_communion': { name: '💫 Source Communion Method', rank: 'Divine', price: 100000, requiredLevel: 1001, currency: 'stones', effects: { source_mastery: 100.0 }, description: '• Direct communion with the source\n• Ultimate cultivation technique' },
+    'world_tree_fruit': { name: '🌳 World Tree Sacred Fruit', rank: 'Divine', price: 5000, requiredLevel: 91, currency: 'stones', effects: { realm_skip: 1 }, description: '• Allows skipping to next major realm\n• Bears fruit once every thousand years' }
 };
 
 // Combined shop for backward compatibility
