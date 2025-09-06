@@ -134,6 +134,64 @@ function getCurrentRealm(level) {
     return APOTHEOSIS_REALMS[1];
 }
 
+// Calculate total strength in catties (power level)
+function calculateCatties(user) {
+    const level = user.cultivation_level || 1;
+    const weaponTier = WEAPON_TIERS[user.weapon_tier || 'Huang'];
+    const style = CULTIVATION_STYLES[user.cultivation_style || 'Qi'];
+    const rootGrade = user.root_grade || 'Mortal';
+    const health = user.health_points || 1000;
+    const maxHealth = user.max_health || 1000;
+    
+    // Base power from cultivation level (exponential scaling)
+    let basePower = Math.pow(level, 2.5) * 100;
+    
+    // Weapon multiplier
+    basePower *= weaponTier.power;
+    
+    // Cultivation style multiplier
+    basePower *= style.qiEfficiency;
+    
+    // Root grade bonus
+    const rootBonuses = {
+        'Mortal': 1.0,
+        'Earth': 1.2,
+        'Heaven': 1.5,
+        'Divine': 2.0,
+        'Chaos': 3.0,
+        'Supreme': 5.0
+    };
+    basePower *= (rootBonuses[rootGrade] || 1.0);
+    
+    // Health factor (reduced power when injured)
+    const healthRatio = health / maxHealth;
+    basePower *= (0.5 + (healthRatio * 0.5)); // 50% to 100% power based on health
+    
+    // Mission experience bonus
+    const missions = user.missions_completed || 0;
+    const missionBonus = 1 + (missions * 0.01); // 1% per mission
+    basePower *= missionBonus;
+    
+    // Convert to catties (1 catty ≈ 0.5 kg, used as power unit)
+    const catties = Math.floor(basePower);
+    
+    return catties;
+}
+
+// Get strength description based on catties
+function getStrengthDescription(catties) {
+    if (catties < 1000) return "Mortal Strength";
+    if (catties < 10000) return "Enhanced Mortal";
+    if (catties < 100000) return "Superhuman Power";
+    if (catties < 1000000) return "Spirit Warrior";
+    if (catties < 10000000) return "Mountain Crusher";
+    if (catties < 100000000) return "Earth Shaker";
+    if (catties < 1000000000) return "Heaven Piercer";
+    if (catties < 10000000000) return "World Destroyer";
+    if (catties < 100000000000) return "Galaxy Breaker";
+    return "Universe Splitter";
+}
+
 async function handleCultivateCommand(message, db) {
     const userId = message.author.id;
     
@@ -441,9 +499,16 @@ async function handleProfileCommand(message, db, args) {
         const currentRealm = getCurrentRealm(user.cultivation_level);
         const nextRealm = getCurrentRealm(user.cultivation_level + 1);
         
+        // Calculate total strength in catties
+        const totalCatties = calculateCatties(user);
+        const strengthDesc = getStrengthDescription(totalCatties);
+        
         // Calculate time since last cultivation
         const lastCult = user.last_cultivation ? new Date(user.last_cultivation) : null;
         const timeSince = lastCult ? Math.floor((Date.now() - lastCult.getTime()) / 60000) : 'Never';
+        
+        // Calculate qi capacity
+        const maxQi = calculateMaxQi(user.cultivation_level);
         
         const embed = new EmbedBuilder()
             .setTitle(`🧙‍♂️ ${targetUser.username}'s Cultivation Profile`)
@@ -453,14 +518,14 @@ async function handleProfileCommand(message, db, args) {
                 { name: '🏮 Current Realm', value: currentRealm.name, inline: true },
                 { name: '📊 Level', value: `${user.cultivation_level}`, inline: true },
                 { name: '🧘 Style', value: (CULTIVATION_STYLES[user.cultivation_style || 'Qi']).name, inline: true },
-                { name: '💧 Qi Points', value: `${user.qi_points}/1000`, inline: true },
+                { name: '💪 Strength', value: `${totalCatties.toLocaleString()} catties\n*${strengthDesc}*`, inline: true },
+                { name: '💧 Qi Points', value: `${user.qi_points}/${maxQi}`, inline: true },
                 { name: '💎 Spiritual Stones', value: `${user.spiritual_stones}`, inline: true },
                 { name: '❤️ Health', value: `${user.health_points || 1000}/${user.max_health || 1000}`, inline: true },
                 { name: '⚔️ Weapon', value: `${user.weapon_name || 'Basic Sword'}\n(${(WEAPON_TIERS[user.weapon_tier || 'Huang']).name})`, inline: true },
-                { name: '🎯 Missions', value: `${user.missions_completed || 0} completed`, inline: true },
-                { name: '🏛️ Sect', value: user.sect, inline: true }
+                { name: '🎯 Missions', value: `${user.missions_completed || 0} completed`, inline: true }
             )
-            .setFooter({ text: 'Continue your cultivation journey to reach immortality!' });
+            .setFooter({ text: `Power Factors: Level, Weapon (${WEAPON_TIERS[user.weapon_tier || 'Huang'].power}x), Style, Root Grade, Health, Missions` });
         
         message.reply({ embeds: [embed] });
     });
