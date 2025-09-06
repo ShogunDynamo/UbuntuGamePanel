@@ -113,7 +113,7 @@ async function lookupSummoner(message, summonerName, region, db) {
         const $ = cheerio.load(response.data);
         
         // Extract player data from OP.GG
-        const playerData = await extractPlayerData($, summonerName);
+        const playerData = await extractPlayerData($, summonerName, response.data);
         
         if (!playerData.found) {
             await loadingMessage.edit({ content: '❌ Summoner not found on OP.GG. Please check the name and region.' });
@@ -186,7 +186,7 @@ async function handleRankCommand(message, args, db) {
 }
 
 // Function to extract player data from OP.GG HTML
-async function extractPlayerData($, summonerName) {
+async function extractPlayerData($, summonerName, htmlContent) {
     try {
         // Check if summoner exists
         const notFoundElements = $('.summoner-not-found, .not-found, .error-message');
@@ -209,7 +209,7 @@ async function extractPlayerData($, summonerName) {
         let levelFound = false;
         
         // First, let's look for level in the raw HTML more aggressively
-        const htmlContent = response.data;
+        // htmlContent is now passed as parameter
         
         // Try to find level in JSON data that might be embedded in the page
         const jsonMatches = htmlContent.match(/"level":\s*(\d+)/gi);
