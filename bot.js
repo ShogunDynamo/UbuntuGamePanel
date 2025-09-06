@@ -401,6 +401,10 @@ client.on('messageCreate', async message => {
                 // Debug command to test mission rewards
                 await handleTestRewardsCommand(message, args, db);
                 break;
+            case 'debug-profile':
+                // Debug command to check cultivation data
+                await handleDebugProfileCommand(message, args, db);
+                break;
             case 'lol':
                 await lolTracker.handleLolCommand(message, args, db);
                 break;
@@ -790,6 +794,40 @@ async function handleTestRewardsCommand(message, args, db) {
             
             message.reply({ embeds: [embed] });
         });
+    });
+}
+
+async function handleDebugProfileCommand(message, args, db) {
+    const userId = message.author.id;
+    
+    db.get(`SELECT * FROM cultivation_users WHERE user_id = ?`, [userId], (err, user) => {
+        if (err) {
+            console.error('Database error:', err);
+            return message.reply('❌ Database error occurred!');
+        }
+        
+        if (!user) {
+            return message.reply('❌ You need to start cultivating first! Use `*cultivate` to begin.');
+        }
+        
+        const { EmbedBuilder } = require('discord.js');
+        const embed = new EmbedBuilder()
+            .setTitle('🔍 Debug Profile Data')
+            .setDescription('Raw cultivation data from database:')
+            .addFields(
+                { name: '🆔 User ID', value: user.user_id, inline: true },
+                { name: '📊 Level', value: `${user.cultivation_level || 'NULL'}`, inline: true },
+                { name: '💧 Qi Points', value: `${user.qi_points || 'NULL'}`, inline: true },
+                { name: '💎 Spiritual Stones', value: `${user.spiritual_stones || 'NULL'}`, inline: true },
+                { name: '❤️ Health', value: `${user.health_points || 'NULL'}/${user.max_health || 'NULL'}`, inline: true },
+                { name: '🧘 Style', value: `${user.cultivation_style || 'NULL'}`, inline: true },
+                { name: '🎯 Missions', value: `${user.missions_completed || 'NULL'}`, inline: true },
+                { name: '⚔️ Weapon', value: `${user.weapon_name || 'NULL'}`, inline: true },
+                { name: '🎒 Inventory', value: `${user.inventory || 'NULL'}`, inline: false }
+            )
+            .setColor(0x0099FF);
+        
+        message.reply({ embeds: [embed] });
     });
 }
 
