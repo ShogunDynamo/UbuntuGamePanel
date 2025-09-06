@@ -205,54 +205,80 @@ async function extractPlayerData($, summonerName) {
             recentChampions: []
         };
         
-        // Extract level - try multiple selectors for OP.GG's current structure
+        // Extract level - try comprehensive approach for OP.GG's current structure
         let levelFound = false;
         
-        // Try various level selectors used by OP.GG
-        const levelSelectors = [
-            '.profile-icon__level',
-            '.summoner-level', 
-            '[class*="level"]',
-            '.css-1h2f3ou', // OP.GG specific classes
-            '.css-j7qwjs',
-            'div[class*="Level"]',
-            'span[class*="level"]',
-            '.level-border + span',
-            '.level-text'
-        ];
+        // First, let's look for level in the raw HTML more aggressively
+        const htmlContent = response.data;
         
-        for (const selector of levelSelectors) {
-            const levelElement = $(selector);
-            if (levelElement.length > 0) {
-                const levelText = levelElement.text().trim();
-                const levelNumber = levelText.replace(/[^0-9]/g, '');
-                if (levelNumber && levelNumber.length > 0 && levelNumber.length < 4) {
-                    playerData.level = levelNumber;
-                    levelFound = true;
-                    break;
-                }
-            }
-        }
-        
-        // Alternative: Look for level in data attributes or nearby text
-        if (!levelFound) {
-            // Try to find level in the page source or data attributes
-            const dataLevel = $('[data-level]').attr('data-level');
-            if (dataLevel) {
-                playerData.level = dataLevel;
+        // Try to find level in JSON data that might be embedded in the page
+        const jsonMatches = htmlContent.match(/"level":\s*(\d+)/gi);
+        if (jsonMatches && jsonMatches.length > 0) {
+            const levelMatch = jsonMatches[0].match(/(\d+)/);
+            if (levelMatch) {
+                playerData.level = levelMatch[1];
                 levelFound = true;
             }
+        }
+        
+        // Try to find level in summoner data JSON
+        if (!levelFound) {
+            const summonerDataMatch = htmlContent.match(/"summonerLevel":\s*(\d+)/i);
+            if (summonerDataMatch) {
+                playerData.level = summonerDataMatch[1];
+                levelFound = true;
+            }
+        }
+        
+        // Try CSS selectors as backup
+        if (!levelFound) {
+            const levelSelectors = [
+                '.profile-icon__level',
+                '.summoner-level', 
+                '[class*="level"]',
+                'div[class*="Level"]',
+                'span[class*="level"]',
+                '.level'
+            ];
             
-            // Look for patterns like "Level 123" in text
-            if (!levelFound) {
-                const bodyText = $('body').text();
-                const levelMatch = bodyText.match(/Level\\s+(\\d{1,3})/i);
-                if (levelMatch) {
-                    playerData.level = levelMatch[1];
-                    levelFound = true;
+            for (const selector of levelSelectors) {
+                const levelElement = $(selector);
+                if (levelElement.length > 0) {
+                    const levelText = levelElement.text().trim();
+                    const levelNumber = levelText.replace(/[^0-9]/g, '');
+                    if (levelNumber && levelNumber.length > 0 && levelNumber.length < 4) {
+                        playerData.level = levelNumber;
+                        levelFound = true;
+                        break;
+                    }
                 }
             }
         }
+        
+        // Last resort: Look for level patterns in the entire page text
+        if (!levelFound) {
+            const pageText = $.html();
+            const levelPatterns = [
+                /Level\s+(\d{1,3})/gi,
+                /"level"[:\s]*(\d+)/gi,
+                /레벨\s*(\d+)/gi, // Korean
+                /Lv\.?\s*(\d+)/gi
+            ];
+            
+            for (const pattern of levelPatterns) {
+                const match = pageText.match(pattern);
+                if (match) {
+                    const levelNum = match[0].replace(/[^0-9]/g, '');
+                    if (levelNum && levelNum.length > 0 && levelNum.length < 4) {
+                        playerData.level = levelNum;
+                        levelFound = true;
+                        break;
+                    }
+                }
+            }
+        }
+        
+        console.log(`Level found: ${levelFound ? playerData.level : 'No level found'}`);
         
         // Extract rank information
         const rankText = $('.tier, .rank-tier, [class*="tier"]').text().trim();
