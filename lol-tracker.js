@@ -312,37 +312,75 @@ async function extractPlayerData($, summonerName, htmlContent) {
             }
         }
         
-        // Extract champion mastery using the specific OP.GG mastery structure
-        const masteryGrid = $('.grid.w-full.grid-cols-4.gap-2.p-3 > div[data-tooltip-id="opgg-tooltip"]');
+        // Extract champion mastery using multiple approaches
+        console.log('Attempting to find champion mastery data...');
         
-        masteryGrid.each((index, element) => {
-            if (index >= 3) return; // Only get top 3 champions
+        // Try different selectors for the mastery grid
+        const masterySelectors = [
+            '.grid.w-full.grid-cols-4.gap-2.p-3 > div[data-tooltip-id="opgg-tooltip"]',
+            'div[data-tooltip-id="opgg-tooltip"][data-tooltip-html*="mastery"]',
+            'div[class*="grid"][class*="grid-cols-4"] > div[data-tooltip-id]',
+            'div[data-tooltip-html*="pts"]'
+        ];
+        
+        let masteryFound = false;
+        for (const selector of masterySelectors) {
+            const masteryElements = $(selector);
+            console.log(`Trying selector: ${selector} - Found ${masteryElements.length} elements`);
             
-            const masteryEl = $(element);
-            
-            // Extract champion name from tooltip HTML
-            const tooltipHtml = masteryEl.attr('data-tooltip-html') || '';
-            const champNameMatch = tooltipHtml.match(/<span class="text-xs font-bold leading-\[14px\] text-white">([^<]+)<\/span>/);
-            const champName = champNameMatch ? champNameMatch[1] : null;
-            
-            // Extract mastery level from the img alt attribute
-            const masteryImg = masteryEl.find('img[alt^="mastery-"]');
-            const masteryAlt = masteryImg.attr('alt') || '';
-            const masteryLevel = masteryAlt.replace('mastery-', '') || 'N/A';
-            
-            // Extract mastery points from the tooltip HTML
-            const pointsMatch = tooltipHtml.match(/([0-9,]+)\\s*pts/);
-            const masteryPoints = pointsMatch ? pointsMatch[1] : 'N/A';
-            
-            if (champName && champName.length > 0) {
-                playerData.recentChampions.push({
-                    name: champName,
-                    masteryLevel: masteryLevel,
-                    masteryPoints: masteryPoints
+            if (masteryElements.length > 0) {
+                masteryElements.each((index, element) => {
+                    if (index >= 3 || masteryFound) return; // Only get top 3 champions
+                    
+                    const masteryEl = $(element);
+                    
+                    // Extract champion name from tooltip HTML
+                    const tooltipHtml = masteryEl.attr('data-tooltip-html') || '';
+                    console.log(`Tooltip HTML snippet: ${tooltipHtml.substring(0, 200)}...`);
+                    
+                    // Try different patterns for champion name
+                    let champName = null;
+                    const namePatterns = [
+                        /<span class="text-xs font-bold leading-\[14px\] text-white">([^<]+)<\/span>/,
+                        /">([A-Za-z'\\s]+)<\/span>/,
+                        /alt="([^"]*mastery[^"]*)"/,
+                        /"([A-Za-z'\\s]{3,15})"/
+                    ];
+                    
+                    for (const pattern of namePatterns) {
+                        const match = tooltipHtml.match(pattern);
+                        if (match && match[1] && !match[1].includes('mastery')) {
+                            champName = match[1];
+                            break;
+                        }
+                    }
+                    
+                    // Extract mastery level from the img alt or tooltip
+                    const masteryImg = masteryEl.find('img[alt*="mastery"]');
+                    let masteryLevel = 'N/A';
+                    if (masteryImg.length > 0) {
+                        const masteryAlt = masteryImg.attr('alt') || '';
+                        masteryLevel = masteryAlt.replace(/[^0-9]/g, '') || 'N/A';
+                    }
+                    
+                    // Extract mastery points from tooltip
+                    const pointsMatch = tooltipHtml.match(/([0-9,]+)\\s*pts/);
+                    const masteryPoints = pointsMatch ? pointsMatch[1] : 'N/A';
+                    
+                    if (champName && champName.length > 2 && champName !== 'N/A') {
+                        playerData.recentChampions.push({
+                            name: champName.trim(),
+                            masteryLevel: masteryLevel,
+                            masteryPoints: masteryPoints
+                        });
+                        console.log(`Found champion mastery: ${champName.trim()} - Level ${masteryLevel} (${masteryPoints} pts)`);
+                        masteryFound = true;
+                    }
                 });
-                console.log(`Found champion mastery: ${champName} - Level ${masteryLevel} (${masteryPoints} pts)`);
+                
+                if (masteryFound) break;
             }
-        });
+        }
         
         // If no specific champion data found, try alternative selectors
         if (playerData.recentChampions.length === 0) {
