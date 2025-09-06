@@ -62,6 +62,13 @@ db.serialize(() => {
         sword_cultivation INTEGER DEFAULT 0,
         unlocked_weapons TEXT DEFAULT '["Huang"]'
     )`);
+    
+    // Add missing columns to existing tables
+    db.run(`ALTER TABLE cultivation_users ADD COLUMN death_penalty_until DATETIME`, (err) => {
+        if (err && !err.message.includes('duplicate column')) {
+            console.log('Column death_penalty_until already exists or other error:', err.message);
+        }
+    });
 
     // League of Legends tracking
     db.run(`CREATE TABLE IF NOT EXISTS lol_users (
