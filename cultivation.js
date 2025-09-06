@@ -2033,6 +2033,20 @@ async function handleMissionCommand(message, db) {
             } else if (mission.reward === 'Qi Points') {
                 updateQuery = `UPDATE cultivation_users SET health_points = ?, missions_completed = ?, last_mission = ?, qi_points = qi_points + ? WHERE user_id = ?`;
                 updateParams = [actualNewHealth, newMissions, new Date().toISOString(), mission.amount, userId];
+            } else if (mission.reward === 'Cultivation Experience') {
+                // Grant additional qi points as cultivation experience
+                const expReward = Math.floor(mission.amount * 2); // Double the base amount for experience
+                updateQuery = `UPDATE cultivation_users SET health_points = ?, missions_completed = ?, last_mission = ?, qi_points = qi_points + ? WHERE user_id = ?`;
+                updateParams = [actualNewHealth, newMissions, new Date().toISOString(), expReward, userId];
+                mission.amount = expReward; // Update display amount
+                mission.reward = 'Qi Points (Experience)';
+            } else if (mission.reward === 'Rare Pills' || mission.reward === 'Weapon Materials' || mission.reward === 'Random Materials') {
+                // Convert special rewards to spiritual stones (valuable materials)
+                const materialValue = mission.amount * Math.floor(currentRealm.stoneReward * 0.75); // 75% of realm stone reward per material
+                updateQuery = `UPDATE cultivation_users SET health_points = ?, missions_completed = ?, last_mission = ?, spiritual_stones = spiritual_stones + ? WHERE user_id = ?`;
+                updateParams = [actualNewHealth, newMissions, new Date().toISOString(), materialValue, userId];
+                mission.amount = materialValue;
+                mission.reward = `Spiritual Stones (${mission.reward.replace(' Materials', '').replace('Rare ', '').replace('Random ', '')})`;
             }
         }
         
