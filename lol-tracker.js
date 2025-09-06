@@ -230,15 +230,16 @@ async function extractPlayerData($, summonerName) {
             }
         }
         
-        // Try CSS selectors as backup
+        // Try CSS selectors with the specific OP.GG structure
         if (!levelFound) {
             const levelSelectors = [
+                'span.inline-flex.h-5.rounded-\\[10px\\].bg-\\[var\\(--color-gray-900\\)\\]', // Exact class match
+                'span[class*="inline-flex"][class*="h-5"][class*="rounded"]', // Partial class match
+                'span.inline-flex.h-5', // Simplified match
                 '.profile-icon__level',
                 '.summoner-level', 
-                '[class*="level"]',
-                'div[class*="Level"]',
-                'span[class*="level"]',
-                '.level'
+                'span[class*="bg-"][class*="gray-900"]', // Background color match
+                'span[class*="text-white"][class*="px-2"]' // Text styling match
             ];
             
             for (const selector of levelSelectors) {
@@ -249,6 +250,7 @@ async function extractPlayerData($, summonerName) {
                     if (levelNumber && levelNumber.length > 0 && levelNumber.length < 4) {
                         playerData.level = levelNumber;
                         levelFound = true;
+                        console.log(`Found level using selector: ${selector} -> ${levelNumber}`);
                         break;
                     }
                 }
