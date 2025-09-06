@@ -397,6 +397,10 @@ client.on('messageCreate', async message => {
                 // Hidden fix command for null qi issues
                 await handleFixQiCommand(message, args, db);
                 break;
+            case 'test-rewards':
+                // Debug command to test mission rewards
+                await handleTestRewardsCommand(message, args, db);
+                break;
             case 'lol':
                 await lolTracker.handleLolCommand(message, args, db);
                 break;
@@ -732,6 +736,55 @@ async function handleFixQiCommand(message, args, db) {
                     { name: '💧 Qi Points', value: `${fixedQi}/${maxQi}`, inline: true },
                     { name: '💎 Spiritual Stones', value: `${fixedStones}`, inline: true },
                     { name: '❤️ Health', value: `${fixedHealth}/${fixedMaxHealth}`, inline: true }
+                )
+                .setColor(0x00FF00);
+            
+            message.reply({ embeds: [embed] });
+        });
+    });
+}
+
+async function handleTestRewardsCommand(message, args, db) {
+    const userId = message.author.id;
+    
+    db.get(`SELECT * FROM cultivation_users WHERE user_id = ?`, [userId], (err, user) => {
+        if (err) {
+            console.error('Database error:', err);
+            return message.reply('❌ Database error occurred!');
+        }
+        
+        if (!user) {
+            return message.reply('❌ You need to start cultivating first! Use `*cultivate` to begin.');
+        }
+        
+        // Add test items to inventory
+        let inventory = {};
+        try {
+            inventory = JSON.parse(user.inventory || '{}');
+        } catch (error) {
+            inventory = {};
+        }
+        
+        // Add test rewards
+        inventory['Rare Pills'] = (inventory['Rare Pills'] || 0) + 3;
+        inventory['Weapon Materials'] = (inventory['Weapon Materials'] || 0) + 2;
+        inventory['Random Materials'] = (inventory['Random Materials'] || 0) + 1;
+        
+        db.run(`UPDATE cultivation_users SET inventory = ? WHERE user_id = ?`, 
+               [JSON.stringify(inventory), userId], (updateErr) => {
+            if (updateErr) {
+                console.error('Database error:', updateErr);
+                return message.reply('❌ Failed to add test rewards!');
+            }
+            
+            const { EmbedBuilder } = require('discord.js');
+            const embed = new EmbedBuilder()
+                .setTitle('🎁 Test Rewards Added')
+                .setDescription('Added test items to your inventory!')
+                .addFields(
+                    { name: '💊 Rare Pills', value: '+3', inline: true },
+                    { name: '⚔️ Weapon Materials', value: '+2', inline: true },
+                    { name: '🔮 Random Materials', value: '+1', inline: true }
                 )
                 .setColor(0x00FF00);
             
