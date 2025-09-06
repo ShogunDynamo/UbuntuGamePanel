@@ -1445,14 +1445,6 @@ async function handleMissionCommand(message, db) {
                 [user.health_points, user.last_health_regen, userId]);
         }
         
-        const now = Date.now();
-        const lastMission = user.last_mission ? new Date(user.last_mission).getTime() : 0;
-        const cooldown = 300000; // 5 minutes
-        
-        if (lastMission && (now - lastMission) < cooldown) {
-            const timeLeft = Math.ceil((cooldown - (now - lastMission)) / 60000);
-            return message.reply(`⏰ You must wait ${timeLeft} more minutes before taking another mission!`);
-        }
         
         const style = CULTIVATION_STYLES[user.cultivation_style];
         const currentRealm = getCurrentRealm(user.cultivation_level);
