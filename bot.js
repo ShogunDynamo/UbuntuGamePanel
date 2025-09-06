@@ -70,9 +70,12 @@ db.serialize(() => {
         }
     });
     
-    db.run(`ALTER TABLE cultivation_users ADD COLUMN last_health_regen DATETIME DEFAULT CURRENT_TIMESTAMP`, (err) => {
+    db.run(`ALTER TABLE cultivation_users ADD COLUMN last_health_regen DATETIME`, (err) => {
         if (err && !err.message.includes('duplicate column')) {
             console.log('Column last_health_regen already exists or other error:', err.message);
+        } else if (!err) {
+            // Set default value for existing records
+            db.run(`UPDATE cultivation_users SET last_health_regen = CURRENT_TIMESTAMP WHERE last_health_regen IS NULL`);
         }
     });
     
@@ -662,8 +665,7 @@ async function handleAdminHealCommand(message, args, db) {
         // Reset health to maximum and clear death penalty
         db.run(`UPDATE cultivation_users SET 
                 health_points = max_health,
-                death_penalty_until = NULL,
-                last_health_regen = CURRENT_TIMESTAMP
+                death_penalty_until = NULL
                 WHERE user_id = ?`, [userId], (updateErr) => {
             if (updateErr) {
                 console.error('Database error:', updateErr);
