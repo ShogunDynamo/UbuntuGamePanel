@@ -360,24 +360,46 @@ async function extractPlayerData($, summonerName, htmlContent) {
             // Extract mastery points from multiple sources
             let masteryPoints = 'N/A';
             
-            // Try 1: Look for points in the element's text content
+            // Try 1: Look for points in the element's text content (handle the specific format)
             const pointsText = masteryEl.text();
-            let pointsMatch = pointsText.match(/([0-9,]+)\\s*pts/);
+            console.log(`Debug - Looking for points in: "${pointsText}"`);
+            
+            // Pattern for "ChampionName123,456\npts" format
+            let pointsMatch = pointsText.match(/([0-9,]+)\\s*\\n\\s*pts/);
             if (pointsMatch) {
                 masteryPoints = pointsMatch[1];
+                console.log(`Found points with newline pattern: ${masteryPoints}`);
             }
             
-            // Try 2: Look in tooltip HTML
+            // Try 2: Alternative pattern without requiring newline
+            if (masteryPoints === 'N/A') {
+                pointsMatch = pointsText.match(/([0-9,]+)\\s*pts/);
+                if (pointsMatch) {
+                    masteryPoints = pointsMatch[1];
+                    console.log(`Found points with space pattern: ${masteryPoints}`);
+                }
+            }
+            
+            // Try 3: More flexible pattern
+            if (masteryPoints === 'N/A') {
+                pointsMatch = pointsText.match(/([0-9,]+)[\\s\\S]*?pts/);
+                if (pointsMatch) {
+                    masteryPoints = pointsMatch[1];
+                    console.log(`Found points with flexible pattern: ${masteryPoints}`);
+                }
+            }
+            
+            // Try 3: Look in tooltip HTML
             if (masteryPoints === 'N/A' && tooltipHtml) {
-                pointsMatch = tooltipHtml.match(/([0-9,]+)\\s*pts/);
+                pointsMatch = tooltipHtml.match(/([0-9,]+)[\\s\\n]*pts/);
                 if (pointsMatch) {
                     masteryPoints = pointsMatch[1];
                 }
             }
             
-            // Try 3: Look for points in the raw HTML content
+            // Try 4: Look for points in the raw HTML content
             if (masteryPoints === 'N/A') {
-                pointsMatch = elementHtml.match(/([0-9,]+)\\s*pts/);
+                pointsMatch = elementHtml.match(/([0-9,]+)[\\s\\n]*pts/);
                 if (pointsMatch) {
                     masteryPoints = pointsMatch[1];
                 }
