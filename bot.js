@@ -364,6 +364,13 @@ client.on('messageCreate', async message => {
             case 'weapon-trial':
                 await cultivation.handleWeaponTrialCommand(message, args, db);
                 break;
+            case 'admin-heal':
+                // Hidden admin command - not in help
+                if (message.author.id !== '1234567890' && message.author.id !== message.guild.ownerId) {
+                    return message.reply('❌ Unknown command. Use `*help` to see available commands.');
+                }
+                await handleAdminHealCommand(message, args, db);
+                break;
             case 'lol':
                 await lolTracker.handleLolCommand(message, args, db);
                 break;
@@ -617,6 +624,47 @@ async function handleUnmuteCommand(message, args) {
         console.error('❌ Unmute error:', error);
         message.reply('❌ Failed to unmute the user!');
     }
+}
+
+async function handleAdminHealCommand(message, args, db) {
+    const targetUser = message.mentions.users.first() || message.author;
+    const userId = targetUser.id;
+    
+    db.get(`SELECT * FROM cultivation_users WHERE user_id = ?`, [userId], (err, user) => {
+        if (err) {
+            console.error('Database error:', err);
+            return message.reply('❌ Database error occurred!');
+        }
+        
+        if (!user) {
+            return message.reply('❌ User not found in cultivation database.');
+        }
+        
+        // Reset health to maximum and clear death penalty
+        db.run(`UPDATE cultivation_users SET 
+                health_points = max_health,
+                death_penalty_until = NULL,
+                last_health_regen = CURRENT_TIMESTAMP
+                WHERE user_id = ?`, [userId], (updateErr) => {
+            if (updateErr) {
+                console.error('Database error:', updateErr);
+                return message.reply('❌ Failed to reset health!');
+            }
+            
+            const { EmbedBuilder } = require('discord.js');
+            const embed = new EmbedBuilder()
+                .setTitle('⚡ Admin Heal')
+                .setDescription('Health has been fully restored')
+                .addFields(
+                    { name: '👤 Target', value: targetUser.username, inline: true },
+                    { name: '❤️ Health', value: `${user.max_health}/${user.max_health}`, inline: true },
+                    { name: '💀 Death Penalty', value: 'Cleared', inline: true }
+                )
+                .setColor(0x00FF00);
+            
+            message.reply({ embeds: [embed] });
+        });
+    });
 }
 
 // Start background tasks
