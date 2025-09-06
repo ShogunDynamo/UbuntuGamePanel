@@ -140,14 +140,14 @@ async function lookupSummoner(message, summonerName, region, db) {
             embed.addFields({ name: '🏅 Rank', value: 'Unranked', inline: true });
         }
         
-        // Add recent champions if available
+        // Add champion mastery if available
         if (playerData.recentChampions && playerData.recentChampions.length > 0) {
             let champText = '';
             playerData.recentChampions.slice(0, 3).forEach((champ, index) => {
                 const emoji = ['🥇', '🥈', '🥉'][index];
-                champText += `${emoji} **${champ.name}** - ${champ.winRate}% WR (${champ.played} played)\n`;
+                champText += `${emoji} **${champ.name}** - Level ${champ.masteryLevel} (${champ.masteryPoints} pts)\n`;
             });
-            embed.addFields({ name: '🎮 Recent Most Played Champions', value: champText, inline: false });
+            embed.addFields({ name: '🏆 Top Champion Mastery', value: champText, inline: false });
         }
         
         embed.setFooter({ text: `Data from OP.GG • Last updated: ${new Date().toLocaleDateString()}` })
@@ -312,33 +312,35 @@ async function extractPlayerData($, summonerName, htmlContent) {
             }
         }
         
-        // Extract recent champions using the specific OP.GG structure
-        const championList = $('ul.flex.w-full.flex-col li.box-border.flex.w-full.items-center');
+        // Extract champion mastery using the specific OP.GG mastery structure
+        const masteryGrid = $('.grid.w-full.grid-cols-4.gap-2.p-3 > div[data-tooltip-id="opgg-tooltip"]');
         
-        championList.each((index, element) => {
+        masteryGrid.each((index, element) => {
             if (index >= 3) return; // Only get top 3 champions
             
-            const champEl = $(element);
+            const masteryEl = $(element);
             
-            // Get champion name from the img alt attribute or link text
-            const champName = champEl.find('img').attr('alt') || 
-                             champEl.find('a[href*="/champions/"]').text().trim();
+            // Extract champion name from tooltip HTML
+            const tooltipHtml = masteryEl.attr('data-tooltip-html') || '';
+            const champNameMatch = tooltipHtml.match(/<span class="text-xs font-bold leading-\[14px\] text-white">([^<]+)<\/span>/);
+            const champName = champNameMatch ? champNameMatch[1] : null;
             
-            // Get win rate from the specific span
-            const winRateText = champEl.find('span[data-tooltip-content="Win rate"]').text().trim();
-            const winRate = winRateText.replace('%', '') || 'N/A';
+            // Extract mastery level from the img alt attribute
+            const masteryImg = masteryEl.find('img[alt^="mastery-"]');
+            const masteryAlt = masteryImg.attr('alt') || '';
+            const masteryLevel = masteryAlt.replace('mastery-', '') || 'N/A';
             
-            // Get games played from the text after win rate
-            const gamesText = champEl.find('.text-2xs.text-gray-400').last().text().trim();
-            const games = gamesText.replace(/[^0-9]/g, '') || 'N/A';
+            // Extract mastery points from the tooltip HTML
+            const pointsMatch = tooltipHtml.match(/([0-9,]+)\\s*pts/);
+            const masteryPoints = pointsMatch ? pointsMatch[1] : 'N/A';
             
             if (champName && champName.length > 0) {
                 playerData.recentChampions.push({
                     name: champName,
-                    played: games,
-                    winRate: winRate
+                    masteryLevel: masteryLevel,
+                    masteryPoints: masteryPoints
                 });
-                console.log(`Found champion: ${champName} - ${winRate}% WR (${games} games)`);
+                console.log(`Found champion mastery: ${champName} - Level ${masteryLevel} (${masteryPoints} pts)`);
             }
         });
         
