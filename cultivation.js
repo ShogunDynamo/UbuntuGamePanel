@@ -595,8 +595,15 @@ const PILL_SHOP = {
     'celestial_dew': { name: '💧 Celestial Dew', rank: 'Rare', price: 300, currency: 'stones', effects: { material: true }, description: '• Dew from celestial realms\n• Contains pure spiritual essence' },
     'thunder_stone': { name: '⚡ Thunder Stone', rank: 'Rare', price: 400, currency: 'stones', effects: { material: true }, description: '• Stone infused with thunder law\n• Enhances spiritual conductivity' },
     'divine_fragment': { name: '✨ Divine Fragment', rank: 'Epic', price: 1000, currency: 'stones', effects: { material: true }, description: '• Fragment of divine realm energy\n• Extremely rare enhancement material' },
-    'phoenix_feather': { name: '🦅 Phoenix Feather', rank: 'Epic', price: 1500, currency: 'stones', effects: { material: true }, description: '• Feather from immortal phoenix\n• Contains rebirth essence' },
+    'phoenix_feather_material': { name: '🦅 Phoenix Feather', rank: 'Epic', price: 1500, currency: 'stones', effects: { material: true }, description: '• Feather from immortal phoenix\n• Contains rebirth essence' },
     'dragon_scale': { name: '🐉 Dragon Scale', rank: 'Epic', price: 2000, currency: 'stones', effects: { material: true }, description: '• Scale from ancient dragon\n• Holds immense spiritual power' },
+    
+    // Root Enhancement Potions (Now integrated into shop!)
+    'root_cleansing_pill': { name: '🟫 Root Cleansing Pill', rank: 'Common', price: 500, currency: 'stones', effects: { root_enhancement: 'Mortal→Earth' }, description: '• Upgrades Mortal grade roots to Earth\n• Materials: Spirit Grass + Purification Crystal' },
+    'earthen_foundation_pill': { name: '🟤 Earthen Foundation Pill', rank: 'Rare', price: 2000, currency: 'stones', effects: { root_enhancement: 'Earth→Heaven' }, description: '• Upgrades Earth grade roots to Heaven\n• Materials: Cloud Essence + Celestial Dew' },
+    'heavenly_ascension_pill': { name: '🔵 Heavenly Ascension Pill', rank: 'Epic', price: 10000, currency: 'stones', effects: { root_enhancement: 'Heaven→Divine' }, description: '• Upgrades Heaven grade roots to Divine\n• Materials: Thunder Stone + Divine Fragment' },
+    'divine_transcendence_pill': { name: '🟣 Divine Transcendence Pill', rank: 'Legendary', price: 50000, currency: 'stones', effects: { root_enhancement: 'Divine→Chaos' }, description: '• Upgrades Divine grade roots to Chaos\n• Materials: Phoenix Feather + Dragon Scale' },
+    'chaos_origin_pill': { name: '⚫ Chaos Origin Pill', rank: 'Mythic', price: 100000, currency: 'stones', effects: { root_enhancement: 'Chaos→Supreme' }, description: '• Ultimate root enhancement to Supreme grade\n• Materials: All legendary materials combined' },
     'barrier_pill': { name: '🟠 Barrier Breaking Pill', rank: 'Epic', price: 75, currency: 'stones', effects: { breakthrough_chance: 0.3 }, description: '• Increases breakthrough success by 30%\n• Shatters bottlenecks like morning frost' },
     'soul_pill': { name: '🟣 Soul Strengthening Pill', rank: 'Legendary', price: 150, currency: 'stones', effects: { soul_power: 1.8 }, description: '• Permanently increases soul power\n• Forged in the depths of the soul realm' },
     'immortal_essence': { name: '✨ Drop of Immortal Essence', rank: 'Mythic', price: 2000, currency: 'stones', effects: { instant_breakthrough: 1 }, description: '• Guarantees next breakthrough attempt\n• A single drop contains eons of cultivation' }
@@ -1872,12 +1879,12 @@ async function handleRootPotionsCommand(message, db) {
             .setTitle('🧪 Root Enhancement Potions')
             .setDescription(description)
             .setColor(ROOT_GRADES[currentGrade].color)
-            .setImage('attachment://Cultivation_pills_alchemy_89c6d52b.png')
-            .setFooter({ text: 'Use !upgrade-root [potion name] to enhance your spiritual roots' });
+            .setImage('attachment://Cultivation_realm_landscape_742615ac.png')
+            .setFooter({ text: 'Use *upgrade-root [potion name] to enhance your spiritual roots' });
         
         message.reply({ 
             embeds: [embed],
-            files: ['./static/images/Cultivation_pills_alchemy_89c6d52b.png']
+            files: ['./static/images/Cultivation_realm_landscape_742615ac.png']
         });
     });
 }
