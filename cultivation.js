@@ -1898,8 +1898,31 @@ function checkDeathPenalty(user) {
 }
 
 // Mission System
-async function handleMissionCommand(message, db) {
+async function handleMissionCommand(message, db, args) {
     const userId = message.author.id;
+    
+    // Parse optional arguments: multiplier and difficulty
+    let missionMultiplier = 1;
+    let forcedDifficulty = null;
+    
+    if (args.length > 0) {
+        // First arg could be multiplier (number) or difficulty (1-7)
+        for (let i = 0; i < args.length; i++) {
+            const arg = args[i].toLowerCase();
+            const num = parseInt(args[i]);
+            
+            // Check for multiplier (positive number, usually 1-10)
+            if (!isNaN(num) && num > 0 && num <= 10 && !forcedDifficulty) {
+                if (num >= 1 && num <= 7 && args[i-1] !== 'x' && !args[i].includes('x')) {
+                    // This looks like difficulty (1-7)
+                    forcedDifficulty = Math.max(1, Math.min(7, num));
+                } else if (num > 7 || args[i].includes('x') || args[i-1] === 'x') {
+                    // This looks like multiplier
+                    missionMultiplier = Math.max(1, Math.min(10, num));
+                }
+            }
+        }
+    }
     
     db.get(`SELECT * FROM cultivation_users WHERE user_id = ?`, [userId], (err, user) => {
         if (err) {
@@ -1940,48 +1963,77 @@ async function handleMissionCommand(message, db) {
                 emoji: '🟢',
                 multiplier: 0.5,
                 chance: 0.4,
-                description: 'Low risk mission'
+                description: 'Low risk mission',
+                level: 1
             },
             {
                 name: 'Moderate',
                 emoji: '🟡',
                 multiplier: 1.0,
                 chance: 0.3,
-                description: 'Standard difficulty'
+                description: 'Standard difficulty',
+                level: 2
             },
             {
                 name: 'Dangerous',
                 emoji: '🟠',
                 multiplier: 1.5,
                 chance: 0.2,
-                description: 'High risk, high reward'
+                description: 'High risk, high reward',
+                level: 3
+            },
+            {
+                name: 'Risky',
+                emoji: '🟠',
+                multiplier: 2.0,
+                chance: 0.05,
+                description: 'Very risky endeavor',
+                level: 4
             },
             {
                 name: 'Extreme',
                 emoji: '🔴',
                 multiplier: 2.5,
-                chance: 0.08,
-                description: 'Extremely perilous'
+                chance: 0.04,
+                description: 'Extremely perilous',
+                level: 5
+            },
+            {
+                name: 'Deadly',
+                emoji: '🔴',
+                multiplier: 3.0,
+                chance: 0.02,
+                description: 'Life-threatening danger',
+                level: 6
             },
             {
                 name: 'Legendary',
                 emoji: '🟣',
                 multiplier: 4.0,
-                chance: 0.02,
-                description: 'Legendary danger level'
+                chance: 0.01,
+                description: 'Legendary danger level',
+                level: 7
             }
         ];
         
-        // Select random danger level based on weighted chance
-        let selectedDanger = dangerLevels[0]; // Default to Safe
-        const dangerRoll = Math.random();
-        let cumulativeChance = 0;
+        // Choose danger level based on forced difficulty or chances
+        let selectedDanger;
         
-        for (const danger of dangerLevels) {
-            cumulativeChance += danger.chance;
-            if (dangerRoll <= cumulativeChance) {
-                selectedDanger = danger;
-                break;
+        if (forcedDifficulty) {
+            // Use forced difficulty level
+            selectedDanger = dangerLevels.find(d => d.level === forcedDifficulty) || dangerLevels[0];
+        } else {
+            // Select random danger level based on weighted chance
+            selectedDanger = dangerLevels[0]; // Default to Safe
+            const dangerRoll = Math.random();
+            let cumulativeChance = 0;
+            
+            for (const danger of dangerLevels) {
+                cumulativeChance += danger.chance;
+                if (dangerRoll <= cumulativeChance) {
+                    selectedDanger = danger;
+                    break;
+                }
             }
         }
         
@@ -2002,12 +2054,13 @@ async function handleMissionCommand(message, db) {
         
         const baseMission = baseMissionTypes[Math.floor(Math.random() * baseMissionTypes.length)];
         
-        // Apply danger level modifiers
+        // Apply danger level modifiers and mission multiplier
+        const totalMultiplier = selectedDanger.multiplier * missionMultiplier;
         const mission = {
-            name: `${selectedDanger.emoji} ${baseMission.name}`,
-            healthCost: Math.floor(baseMission.baseHealthCost * selectedDanger.multiplier),
+            name: `${selectedDanger.emoji} ${baseMission.name}${missionMultiplier > 1 ? ` x${missionMultiplier}` : ''}`,
+            healthCost: Math.floor(baseMission.baseHealthCost * totalMultiplier),
             reward: baseMission.reward,
-            amount: Math.floor(baseMission.baseAmount * selectedDanger.multiplier),
+            amount: Math.floor(baseMission.baseAmount * totalMultiplier),
             danger: selectedDanger.name,
             dangerDescription: selectedDanger.description,
             dangerEmoji: selectedDanger.emoji

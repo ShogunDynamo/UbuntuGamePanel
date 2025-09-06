@@ -372,7 +372,7 @@ client.on('messageCreate', async message => {
                 await cultivation.handleWeaponCommand(message, args, db);
                 break;
             case 'mission':
-                await cultivation.handleMissionCommand(message, db);
+                await cultivation.handleMissionCommand(message, db, args);
                 break;
             case 'health':
                 await cultivation.handleHealthCommand(message, db);
