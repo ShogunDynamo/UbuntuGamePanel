@@ -726,6 +726,359 @@ async function showShopCategory(message, category, db) {
         });
 }
 
+// Leaderboard commands
+async function handleStrongestCommand(message, db) {
+    db.all(`SELECT user_id, cultivation_level FROM cultivation_users ORDER BY cultivation_level DESC LIMIT 10`, (err, users) => {
+        if (err) {
+            console.error('Database error:', err);
+            return message.reply('❌ Database error occurred!');
+        }
+        
+        if (users.length === 0) {
+            return message.reply('📊 No cultivators found! Be the first to start cultivating!');
+        }
+        
+        const embed = new EmbedBuilder()
+            .setTitle('🏆 Strongest Cultivators Leaderboard')
+            .setDescription('*The most powerful cultivators in the realm*')
+            .setColor(0xFFD700)
+            .setThumbnail('https://i.imgur.com/QJF3p7z.png');
+        
+        let description = '';
+        for (let i = 0; i < users.length; i++) {
+            const user = users[i];
+            const currentRealm = getCurrentRealm(user.cultivation_level);
+            const medal = i === 0 ? '🥇' : i === 1 ? '🥈' : i === 2 ? '🥉' : `${i + 1}.`;
+            
+            try {
+                const discordUser = message.client.users.cache.get(user.user_id);
+                const username = discordUser ? discordUser.username : 'Unknown Cultivator';
+                description += `${medal} **${username}** - ${currentRealm.name} Realm (Level ${user.cultivation_level})\n`;
+            } catch (error) {
+                description += `${medal} **Unknown Cultivator** - ${currentRealm.name} Realm (Level ${user.cultivation_level})\n`;
+            }
+        }
+        
+        embed.setDescription(description);
+        message.reply({ embeds: [embed] });
+    });
+}
+
+async function handleRichestCommand(message, db) {
+    db.all(`SELECT user_id, spiritual_stones FROM cultivation_users ORDER BY spiritual_stones DESC LIMIT 10`, (err, users) => {
+        if (err) {
+            console.error('Database error:', err);
+            return message.reply('❌ Database error occurred!');
+        }
+        
+        if (users.length === 0) {
+            return message.reply('📊 No cultivators found! Be the first to start cultivating!');
+        }
+        
+        const embed = new EmbedBuilder()
+            .setTitle('💎 Richest Cultivators Leaderboard')
+            .setDescription('*The wealthiest cultivators in the realm*')
+            .setColor(0x00CED1)
+            .setThumbnail('https://i.imgur.com/QJF3p7z.png');
+        
+        let description = '';
+        for (let i = 0; i < users.length; i++) {
+            const user = users[i];
+            const medal = i === 0 ? '🥇' : i === 1 ? '🥈' : i === 2 ? '🥉' : `${i + 1}.`;
+            
+            try {
+                const discordUser = message.client.users.cache.get(user.user_id);
+                const username = discordUser ? discordUser.username : 'Unknown Cultivator';
+                description += `${medal} **${username}** - ${user.spiritual_stones.toLocaleString()} Spiritual Stones\n`;
+            } catch (error) {
+                description += `${medal} **Unknown Cultivator** - ${user.spiritual_stones.toLocaleString()} Spiritual Stones\n`;
+            }
+        }
+        
+        embed.setDescription(description);
+        message.reply({ embeds: [embed] });
+    });
+}
+
+// Inventory command
+async function handleInventoryCommand(message, db) {
+    const userId = message.author.id;
+    
+    db.get(`SELECT * FROM cultivation_users WHERE user_id = ?`, [userId], (err, user) => {
+        if (err) {
+            console.error('Database error:', err);
+            return message.reply('❌ Database error occurred!');
+        }
+        
+        if (!user) {
+            return message.reply('🌱 You need to start cultivating first! Use `!cultivate` to begin your journey.');
+        }
+        
+        let inventory = {};
+        try {
+            inventory = JSON.parse(user.inventory || '{}');
+        } catch (error) {
+            console.error('Error parsing inventory:', error);
+            inventory = {};
+        }
+        
+        const embed = new EmbedBuilder()
+            .setTitle('🎒 Your Cultivation Inventory')
+            .setColor(0x8B4513)
+            .setThumbnail('https://i.imgur.com/QJF3p7z.png');
+        
+        if (Object.keys(inventory).length === 0) {
+            embed.setDescription('*Your inventory is empty. Visit the shop to acquire cultivation items!*');
+        } else {
+            let description = '';
+            for (const [itemName, quantity] of Object.entries(inventory)) {
+                if (quantity > 0) {
+                    description += `**${itemName}** x${quantity}\n`;
+                }
+            }
+            if (description === '') {
+                description = '*Your inventory is empty. Visit the shop to acquire cultivation items!*';
+            }
+            embed.setDescription(description);
+        }
+        
+        embed.setFooter({ text: `💎 ${user.spiritual_stones.toLocaleString()} Spiritual Stones` });
+        message.reply({ embeds: [embed] });
+    });
+}
+
+// Trading system
+const pendingTrades = new Map(); // In-memory storage for pending trades
+
+async function handleTradeCommand(message, args, db) {
+    if (args.length < 4) {
+        return message.reply('⚖️ **Trading System**\n\n**Usage:** `!trade @user [item_name] [quantity]`\n**Example:** `!trade @Friend Spirit Recovery Pill 2`\n\n**Commands:**\n• `!trade @user item quantity` - Initiate a trade\n• `!accept` - Accept pending trade\n• `!decline` - Decline pending trade\n• `!inventory` - View your items');
+    }
+    
+    const targetUser = message.mentions.users.first();
+    if (!targetUser) {
+        return message.reply('❌ Please mention a valid user to trade with!');
+    }
+    
+    if (targetUser.id === message.author.id) {
+        return message.reply('❌ You cannot trade with yourself!');
+    }
+    
+    const itemName = args.slice(1, -1).join(' '); // Everything except last arg
+    const quantity = parseInt(args[args.length - 1]);
+    
+    if (isNaN(quantity) || quantity <= 0) {
+        return message.reply('❌ Please specify a valid quantity!');
+    }
+    
+    const userId = message.author.id;
+    
+    // Check if user has the item
+    db.get(`SELECT inventory FROM cultivation_users WHERE user_id = ?`, [userId], (err, user) => {
+        if (err) {
+            console.error('Database error:', err);
+            return message.reply('❌ Database error occurred!');
+        }
+        
+        if (!user) {
+            return message.reply('🌱 You need to start cultivating first!');
+        }
+        
+        let inventory = {};
+        try {
+            inventory = JSON.parse(user.inventory || '{}');
+        } catch (error) {
+            inventory = {};
+        }
+        
+        if (!inventory[itemName] || inventory[itemName] < quantity) {
+            return message.reply(`❌ You don't have enough **${itemName}** to trade! You have: ${inventory[itemName] || 0}`);
+        }
+        
+        // Create trade offer
+        const tradeId = `${userId}_${targetUser.id}_${Date.now()}`;
+        pendingTrades.set(tradeId, {
+            sender: userId,
+            receiver: targetUser.id,
+            item: itemName,
+            quantity: quantity,
+            timestamp: Date.now()
+        });
+        
+        const embed = new EmbedBuilder()
+            .setTitle('⚖️ Trade Offer')
+            .setDescription(`**${message.author.username}** wants to trade with **${targetUser.username}**`)
+            .addFields(
+                { name: '📦 Offering', value: `**${itemName}** x${quantity}`, inline: true },
+                { name: '⏰ Status', value: 'Pending Response', inline: true }
+            )
+            .setColor(0xFFA500)
+            .setThumbnail('https://i.imgur.com/QJF3p7z.png')
+            .setFooter({ text: `${targetUser.username}, use !accept or !decline to respond` });
+        
+        message.reply({ content: `${targetUser}`, embeds: [embed] });
+        
+        // Auto-expire trade after 5 minutes
+        setTimeout(() => {
+            if (pendingTrades.has(tradeId)) {
+                pendingTrades.delete(tradeId);
+            }
+        }, 300000);
+    });
+}
+
+async function handleAcceptCommand(message, db) {
+    const userId = message.author.id;
+    
+    // Find pending trade for this user
+    let tradeId = null;
+    let trade = null;
+    
+    for (const [id, tradeData] of pendingTrades.entries()) {
+        if (tradeData.receiver === userId) {
+            tradeId = id;
+            trade = tradeData;
+            break;
+        }
+    }
+    
+    if (!trade) {
+        return message.reply('❌ You have no pending trade offers!');
+    }
+    
+    // Execute the trade
+    db.serialize(() => {
+        db.run('BEGIN TRANSACTION');
+        
+        // Remove item from sender
+        db.get(`SELECT inventory FROM cultivation_users WHERE user_id = ?`, [trade.sender], (err, senderData) => {
+            if (err) {
+                db.run('ROLLBACK');
+                console.error('Database error:', err);
+                return message.reply('❌ Trade failed due to database error!');
+            }
+            
+            let senderInventory = {};
+            try {
+                senderInventory = JSON.parse(senderData.inventory || '{}');
+            } catch (error) {
+                senderInventory = {};
+            }
+            
+            // Verify sender still has the items
+            if (!senderInventory[trade.item] || senderInventory[trade.item] < trade.quantity) {
+                db.run('ROLLBACK');
+                pendingTrades.delete(tradeId);
+                return message.reply('❌ Trade failed! The sender no longer has enough items.');
+            }
+            
+            // Remove from sender
+            senderInventory[trade.item] -= trade.quantity;
+            if (senderInventory[trade.item] === 0) {
+                delete senderInventory[trade.item];
+            }
+            
+            // Add to receiver
+            db.get(`SELECT inventory FROM cultivation_users WHERE user_id = ?`, [userId], (err, receiverData) => {
+                if (err) {
+                    db.run('ROLLBACK');
+                    console.error('Database error:', err);
+                    return message.reply('❌ Trade failed due to database error!');
+                }
+                
+                let receiverInventory = {};
+                try {
+                    receiverInventory = JSON.parse(receiverData?.inventory || '{}');
+                } catch (error) {
+                    receiverInventory = {};
+                }
+                
+                receiverInventory[trade.item] = (receiverInventory[trade.item] || 0) + trade.quantity;
+                
+                // Update both inventories
+                db.run(`UPDATE cultivation_users SET inventory = ? WHERE user_id = ?`, 
+                    [JSON.stringify(senderInventory), trade.sender], (err) => {
+                    if (err) {
+                        db.run('ROLLBACK');
+                        console.error('Database error:', err);
+                        return message.reply('❌ Trade failed due to database error!');
+                    }
+                    
+                    db.run(`UPDATE cultivation_users SET inventory = ? WHERE user_id = ?`, 
+                        [JSON.stringify(receiverInventory), userId], (err) => {
+                        if (err) {
+                            db.run('ROLLBACK');
+                            console.error('Database error:', err);
+                            return message.reply('❌ Trade failed due to database error!');
+                        }
+                        
+                        db.run('COMMIT');
+                        pendingTrades.delete(tradeId);
+                        
+                        const embed = new EmbedBuilder()
+                            .setTitle('✅ Trade Completed!')
+                            .setDescription(`**${message.author.username}** received **${trade.item}** x${trade.quantity}`)
+                            .setColor(0x00FF00)
+                            .setThumbnail('https://i.imgur.com/QJF3p7z.png');
+                        
+                        message.reply({ embeds: [embed] });
+                        
+                        // Notify sender
+                        try {
+                            const senderUser = message.client.users.cache.get(trade.sender);
+                            if (senderUser) {
+                                senderUser.send(`✅ Your trade with **${message.author.username}** was completed! They received your **${trade.item}** x${trade.quantity}.`);
+                            }
+                        } catch (error) {
+                            console.log('Could not DM sender about completed trade');
+                        }
+                    });
+                });
+            });
+        });
+    });
+}
+
+async function handleDeclineCommand(message) {
+    const userId = message.author.id;
+    
+    // Find pending trade for this user
+    let tradeId = null;
+    let trade = null;
+    
+    for (const [id, tradeData] of pendingTrades.entries()) {
+        if (tradeData.receiver === userId) {
+            tradeId = id;
+            trade = tradeData;
+            break;
+        }
+    }
+    
+    if (!trade) {
+        return message.reply('❌ You have no pending trade offers!');
+    }
+    
+    pendingTrades.delete(tradeId);
+    
+    const embed = new EmbedBuilder()
+        .setTitle('❌ Trade Declined')
+        .setDescription(`**${message.author.username}** declined the trade offer`)
+        .setColor(0xFF0000)
+        .setThumbnail('https://i.imgur.com/QJF3p7z.png');
+    
+    message.reply({ embeds: [embed] });
+    
+    // Notify sender
+    try {
+        const senderUser = message.client.users.cache.get(trade.sender);
+        if (senderUser) {
+            senderUser.send(`❌ **${message.author.username}** declined your trade offer for **${trade.item}** x${trade.quantity}.`);
+        }
+    } catch (error) {
+        console.log('Could not DM sender about declined trade');
+    }
+}
+
 module.exports = {
     handleCultivateCommand,
     handleBreakthroughCommand,
@@ -734,6 +1087,12 @@ module.exports = {
     handleSectCommand,
     handleShopCommand,
     showShopCategory,
+    handleStrongestCommand,
+    handleRichestCommand,
+    handleInventoryCommand,
+    handleTradeCommand,
+    handleAcceptCommand,
+    handleDeclineCommand,
     getCurrentRealm,
     CULTIVATION_REALMS,
     SPIRITUAL_ROOTS,
@@ -741,5 +1100,6 @@ module.exports = {
     SHOP_ITEMS,
     PILL_SHOP,
     ARTIFACT_SHOP,
-    TECHNIQUE_SHOP
+    TECHNIQUE_SHOP,
+    pendingTrades
 };
