@@ -357,21 +357,49 @@ async function extractPlayerData($, summonerName, htmlContent) {
                 masteryLevel = masteryAlt.replace(/[^0-9]/g, '') || 'N/A';
             }
             
-            // Extract mastery points from text content
+            // Extract mastery points from multiple sources
             let masteryPoints = 'N/A';
+            
+            // Try 1: Look for points in the element's text content
             const pointsText = masteryEl.text();
-            const pointsMatch = pointsText.match(/([0-9,]+)\\s*pts/);
+            let pointsMatch = pointsText.match(/([0-9,]+)\\s*pts/);
             if (pointsMatch) {
                 masteryPoints = pointsMatch[1];
             }
             
-            // Also try the tooltip HTML for points
+            // Try 2: Look in tooltip HTML
             if (masteryPoints === 'N/A' && tooltipHtml) {
-                const tooltipPointsMatch = tooltipHtml.match(/([0-9,]+)\\s*pts/);
-                if (tooltipPointsMatch) {
-                    masteryPoints = tooltipPointsMatch[1];
+                pointsMatch = tooltipHtml.match(/([0-9,]+)\\s*pts/);
+                if (pointsMatch) {
+                    masteryPoints = pointsMatch[1];
                 }
             }
+            
+            // Try 3: Look for points in the raw HTML content
+            if (masteryPoints === 'N/A') {
+                pointsMatch = elementHtml.match(/([0-9,]+)\\s*pts/);
+                if (pointsMatch) {
+                    masteryPoints = pointsMatch[1];
+                }
+            }
+            
+            // Try 4: Look for points in specific span elements
+            if (masteryPoints === 'N/A') {
+                const pointsSpan = masteryEl.find('span').filter(function() {
+                    return $(this).text().includes('pts');
+                });
+                if (pointsSpan.length > 0) {
+                    const spanText = pointsSpan.text();
+                    pointsMatch = spanText.match(/([0-9,]+)\\s*pts/);
+                    if (pointsMatch) {
+                        masteryPoints = pointsMatch[1];
+                    }
+                }
+            }
+            
+            console.log(`Debug - Element text: "${pointsText}"`);
+            console.log(`Debug - Element HTML length: ${elementHtml.length}`);
+            console.log(`Debug - Tooltip HTML length: ${tooltipHtml.length}`);
             
             console.log(`Element ${index}: Name="${champName}", Level="${masteryLevel}", Points="${masteryPoints}"`);
             
