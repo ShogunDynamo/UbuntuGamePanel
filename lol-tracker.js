@@ -357,71 +357,26 @@ async function extractPlayerData($, summonerName, htmlContent) {
                 masteryLevel = masteryAlt.replace(/[^0-9]/g, '') || 'N/A';
             }
             
-            // Extract mastery points from multiple sources
+            // Extract mastery points - test multiple regex patterns
+            const pointsText = masteryEl.text();
             let masteryPoints = 'N/A';
             
-            // Try 1: Look for points in the element's text content (handle the specific format)
-            const pointsText = masteryEl.text();
-            console.log(`Debug - Looking for points in: "${pointsText}"`);
+            // Test basic number extraction followed by pts
+            const patterns = [
+                /(\d{1,3}(?:,\d{3})*)\s*\n\s*pts/,  // With newline
+                /(\d{1,3}(?:,\d{3})*)\s*pts/,        // With space  
+                /(\d{1,3}(?:,\d{3})*)\npts/,         // Direct newline
+                /(\d{1,3}(?:,\d{3})*)pts/,           // No space
+                /([0-9,]+).*pts/                      // Any chars between
+            ];
             
-            // Pattern for "ChampionName123,456\npts" format
-            let pointsMatch = pointsText.match(/([0-9,]+)\\s*\\n\\s*pts/);
-            if (pointsMatch) {
-                masteryPoints = pointsMatch[1];
-                console.log(`Found points with newline pattern: ${masteryPoints}`);
-            }
-            
-            // Try 2: Alternative pattern without requiring newline
-            if (masteryPoints === 'N/A') {
-                pointsMatch = pointsText.match(/([0-9,]+)\\s*pts/);
-                if (pointsMatch) {
-                    masteryPoints = pointsMatch[1];
-                    console.log(`Found points with space pattern: ${masteryPoints}`);
+            for (let i = 0; i < patterns.length; i++) {
+                const match = pointsText.match(patterns[i]);
+                if (match && match[1]) {
+                    masteryPoints = match[1];
+                    break;
                 }
             }
-            
-            // Try 3: More flexible pattern
-            if (masteryPoints === 'N/A') {
-                pointsMatch = pointsText.match(/([0-9,]+)[\\s\\S]*?pts/);
-                if (pointsMatch) {
-                    masteryPoints = pointsMatch[1];
-                    console.log(`Found points with flexible pattern: ${masteryPoints}`);
-                }
-            }
-            
-            // Try 3: Look in tooltip HTML
-            if (masteryPoints === 'N/A' && tooltipHtml) {
-                pointsMatch = tooltipHtml.match(/([0-9,]+)[\\s\\n]*pts/);
-                if (pointsMatch) {
-                    masteryPoints = pointsMatch[1];
-                }
-            }
-            
-            // Try 4: Look for points in the raw HTML content
-            if (masteryPoints === 'N/A') {
-                pointsMatch = elementHtml.match(/([0-9,]+)[\\s\\n]*pts/);
-                if (pointsMatch) {
-                    masteryPoints = pointsMatch[1];
-                }
-            }
-            
-            // Try 4: Look for points in specific span elements
-            if (masteryPoints === 'N/A') {
-                const pointsSpan = masteryEl.find('span').filter(function() {
-                    return $(this).text().includes('pts');
-                });
-                if (pointsSpan.length > 0) {
-                    const spanText = pointsSpan.text();
-                    pointsMatch = spanText.match(/([0-9,]+)\\s*pts/);
-                    if (pointsMatch) {
-                        masteryPoints = pointsMatch[1];
-                    }
-                }
-            }
-            
-            console.log(`Debug - Element text: "${pointsText}"`);
-            console.log(`Debug - Element HTML length: ${elementHtml.length}`);
-            console.log(`Debug - Tooltip HTML length: ${tooltipHtml.length}`);
             
             console.log(`Element ${index}: Name="${champName}", Level="${masteryLevel}", Points="${masteryPoints}"`);
             
