@@ -336,7 +336,7 @@ async function extractPlayerData($, summonerName, htmlContent) {
                     
                     // Extract champion name from tooltip HTML
                     const tooltipHtml = masteryEl.attr('data-tooltip-html') || '';
-                    console.log(`Tooltip HTML snippet: ${tooltipHtml.substring(0, 200)}...`);
+                    console.log(`Full tooltip HTML for element ${index}:`, tooltipHtml);
                     
                     // Try different patterns for champion name
                     let champName = null;
