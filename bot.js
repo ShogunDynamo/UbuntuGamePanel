@@ -393,6 +393,10 @@ client.on('messageCreate', async message => {
                 }
                 await handleAdminHealCommand(message, args, db);
                 break;
+            case 'fix-qi':
+                // Hidden fix command for null qi issues
+                await handleFixQiCommand(message, args, db);
+                break;
             case 'lol':
                 await lolTracker.handleLolCommand(message, args, db);
                 break;
@@ -680,6 +684,54 @@ async function handleAdminHealCommand(message, args, db) {
                     { name: '👤 Target', value: targetUser.username, inline: true },
                     { name: '❤️ Health', value: `${user.max_health}/${user.max_health}`, inline: true },
                     { name: '💀 Death Penalty', value: 'Cleared', inline: true }
+                )
+                .setColor(0x00FF00);
+            
+            message.reply({ embeds: [embed] });
+        });
+    });
+}
+
+async function handleFixQiCommand(message, args, db) {
+    const userId = message.author.id;
+    
+    db.get(`SELECT * FROM cultivation_users WHERE user_id = ?`, [userId], (err, user) => {
+        if (err) {
+            console.error('Database error:', err);
+            return message.reply('❌ Database error occurred!');
+        }
+        
+        if (!user) {
+            return message.reply('❌ You need to start cultivating first! Use `*cultivate` to begin.');
+        }
+        
+        // Fix null qi points and other potential issues
+        const maxQi = 100 + (user.cultivation_level * (50 + Math.floor(user.cultivation_level / 10) * 25));
+        const fixedQi = user.qi_points || 100; // Default to 100 if null
+        const fixedStones = user.spiritual_stones || 0;
+        const fixedHealth = user.health_points || 1000;
+        const fixedMaxHealth = user.max_health || 1000;
+        
+        db.run(`UPDATE cultivation_users SET 
+                qi_points = ?,
+                spiritual_stones = ?,
+                health_points = ?,
+                max_health = ?,
+                last_health_regen = CURRENT_TIMESTAMP
+                WHERE user_id = ?`, [fixedQi, fixedStones, fixedHealth, fixedMaxHealth, userId], (updateErr) => {
+            if (updateErr) {
+                console.error('Database error:', updateErr);
+                return message.reply('❌ Failed to fix cultivation data!');
+            }
+            
+            const { EmbedBuilder } = require('discord.js');
+            const embed = new EmbedBuilder()
+                .setTitle('🔧 Cultivation Data Fixed')
+                .setDescription('Your cultivation profile has been repaired!')
+                .addFields(
+                    { name: '💧 Qi Points', value: `${fixedQi}/${maxQi}`, inline: true },
+                    { name: '💎 Spiritual Stones', value: `${fixedStones}`, inline: true },
+                    { name: '❤️ Health', value: `${fixedHealth}/${fixedMaxHealth}`, inline: true }
                 )
                 .setColor(0x00FF00);
             
