@@ -439,29 +439,94 @@ async function handleBreakthroughCommand(message, db) {
         const nextLevel = user.cultivation_level + 1;
         const nextRealm = getCurrentRealm(nextLevel);
         
-        // Check if at realm boundary
-        const isRealmBreakthrough = nextRealm.name !== currentRealm.name;
-        const requiredStones = isRealmBreakthrough ? currentRealm.stoneReward * 5 : currentRealm.stoneReward;
-        
-        if (user.spiritual_stones < requiredStones) {
-            return message.reply(`💎 You need ${requiredStones} spiritual stones for breakthrough! Current: ${user.spiritual_stones}`);
+        // Only allow breakthrough at realm boundaries
+        const isAtRealmBoundary = nextLevel > currentRealm.maxLevel;
+        if (!isAtRealmBoundary) {
+            return message.reply('❌ You can only breakthrough at realm boundaries! Small breakthroughs happen automatically when cultivating.');
         }
         
-        // Breakthrough attempt
-        const baseSuccessRate = isRealmBreakthrough ? 0.4 : 0.7;
+        const currentMaxQi = calculateMaxQi(user.cultivation_level);
+        if (user.qi_points < currentMaxQi) {
+            return message.reply(`💧 You need maximum qi capacity (${currentMaxQi}) to attempt a realm breakthrough! Current: ${user.qi_points}/${currentMaxQi}`);
+        }
+        
+        const requiredStones = currentRealm.stoneReward * 10; // Increased cost for realm breakthroughs
+        if (user.spiritual_stones < requiredStones) {
+            return message.reply(`💎 You need ${requiredStones} spiritual stones for major realm breakthrough! Current: ${user.spiritual_stones}`);
+        }
+        
+        // Major breakthrough attempt with failure consequences
+        const attempts = (user.breakthrough_attempts || 0) + 1;
+        const baseSuccessRate = Math.max(0.3, 0.6 - (attempts * 0.05)); // Decreases with each failure
         const success = Math.random() < baseSuccessRate;
         
         if (success) {
+            // Successful breakthrough to next realm
+            const newMaxHealth = user.max_health + nextRealm.healthBonus;
             db.run(`UPDATE cultivation_users 
-                    SET cultivation_level = cultivation_level + 1,
+                    SET cultivation_level = ?,
+                        qi_points = ?,
+                        max_health = ?,
+                        health_points = ?,
                         spiritual_stones = spiritual_stones - ?,
-                        breakthrough_attempts = 0
+                        breakthrough_attempts = 0,
+                        last_cultivation = CURRENT_TIMESTAMP
                     WHERE user_id = ?`, 
-                   [requiredStones, userId]);
+                   [nextLevel, calculateMaxQi(nextLevel), newMaxHealth, newMaxHealth, requiredStones, userId]);
             
             const embed = new EmbedBuilder()
-                .setTitle('🌟 Breakthrough Success!')
-                .setColor('#ffd700')
+                .setTitle('🌟 Major Breakthrough Success!')
+                .setDescription(`**CONGRATULATIONS!** You have transcended to **${nextRealm.name}**!`)
+                .addFields(
+                    { name: '🏮 New Realm', value: nextRealm.name, inline: true },
+                    { name: '📊 New Level', value: nextLevel.toString(), inline: true },
+                    { name: '💎 Stones Used', value: requiredStones.toString(), inline: true },
+                    { name: '⚡ New Qi Capacity', value: calculateMaxQi(nextLevel).toString(), inline: true },
+                    { name: '❤️ Health Bonus', value: `+${nextRealm.healthBonus}`, inline: true },
+                    { name: '🎯 Attempts', value: `${attempts} (Reset to 0)`, inline: true }
+                )
+                .setColor(0xFFD700)
+                .setImage('attachment://Cultivation_realm_landscape_742615ac.png');
+            
+            message.reply({ 
+                embeds: [embed],
+                files: ['./static/images/Cultivation_realm_landscape_742615ac.png']
+            });
+        } else {
+            // Failed breakthrough with level regression
+            const levelRegression = Math.min(3, Math.floor(user.cultivation_level * 0.05)); // Lose 5% of current level, max 3
+            const newLevel = Math.max(currentRealm.maxLevel - currentRealm.maxLevel + 1, user.cultivation_level - levelRegression); // Stay in current realm
+            const newMaxQi = calculateMaxQi(newLevel);
+            const newQi = Math.min(user.qi_points, newMaxQi);
+            
+            db.run(`UPDATE cultivation_users 
+                    SET cultivation_level = ?,
+                        qi_points = ?,
+                        spiritual_stones = spiritual_stones - ?,
+                        breakthrough_attempts = ?,
+                        last_cultivation = CURRENT_TIMESTAMP
+                    WHERE user_id = ?`, 
+                   [newLevel, newQi, requiredStones, attempts, userId]);
+            
+            const embed = new EmbedBuilder()
+                .setTitle('💥 Major Breakthrough Failed!')
+                .setDescription(`**CULTIVATION DEVIATION!** Your attempt to transcend realms has backfired!`)
+                .addFields(
+                    { name: '❌ Attempt', value: `${attempts} (${Math.round(baseSuccessRate * 100)}% success rate)`, inline: true },
+                    { name: '💎 Stones Lost', value: requiredStones.toString(), inline: true },
+                    { name: '📉 Level Regression', value: `${user.cultivation_level} → ${newLevel} (-${levelRegression})`, inline: true },
+                    { name: '💧 Qi Lost', value: `${user.qi_points} → ${newQi}`, inline: true },
+                    { name: '⚠️ Consequence', value: 'Your foundation was damaged by the failed breakthrough!', inline: false },
+                    { name: '💡 Advice', value: 'Rebuild your cultivation base before attempting again.', inline: false }
+                )
+                .setColor(0xFF4444)
+                .setImage('attachment://Cultivation_realm_landscape_742615ac.png');
+            
+            message.reply({ 
+                embeds: [embed],
+                files: ['./static/images/Cultivation_realm_landscape_742615ac.png']
+            });
+        }
                 .setDescription(`Congratulations! You've advanced to the next level!`)
                 .addFields(
                     { name: '📈 New Level', value: `${nextLevel}`, inline: true },
