@@ -353,12 +353,13 @@ async function handleProfileCommand(message, db, args) {
             .addFields(
                 { name: '🏮 Current Realm', value: currentRealm.name, inline: true },
                 { name: '📊 Level', value: `${user.cultivation_level}`, inline: true },
+                { name: '🧘 Style', value: (CULTIVATION_STYLES[user.cultivation_style || 'Qi']).name, inline: true },
                 { name: '💧 Qi Points', value: `${user.qi_points}/1000`, inline: true },
                 { name: '💎 Spiritual Stones', value: `${user.spiritual_stones}`, inline: true },
-                { name: '🏛️ Sect', value: user.sect, inline: true },
-                { name: '⚡ Breakthrough Attempts', value: `${user.breakthrough_attempts}`, inline: true },
-                { name: '🕐 Last Cultivation', value: typeof timeSince === 'number' ? `${timeSince} minutes ago` : timeSince, inline: true },
-                { name: '🎯 Next Realm', value: nextRealm.name !== currentRealm.name ? nextRealm.name : 'Same Realm', inline: true }
+                { name: '❤️ Health', value: `${user.health_points || 1000}/${user.max_health || 1000}`, inline: true },
+                { name: '⚔️ Weapon', value: `${user.weapon_name || 'Basic Sword'}\n(${(WEAPON_TIERS[user.weapon_tier || 'Huang']).name})`, inline: true },
+                { name: '🎯 Missions', value: `${user.missions_completed || 0} completed`, inline: true },
+                { name: '🏛️ Sect', value: user.sect, inline: true }
             )
             .setFooter({ text: 'Continue your cultivation journey to reach immortality!' });
         
