@@ -38,14 +38,25 @@ db.serialize(() => {
         cultivation_level INTEGER DEFAULT 1,
         qi_points INTEGER DEFAULT 100,
         spiritual_stones INTEGER DEFAULT 0,
+        health_points INTEGER DEFAULT 1000,
+        max_health INTEGER DEFAULT 1000,
+        cultivation_style TEXT DEFAULT 'Qi',
+        weapon_tier TEXT DEFAULT 'Huang',
+        weapon_name TEXT DEFAULT 'Basic Sword',
         last_cultivation DATETIME,
+        last_mission DATETIME,
         breakthrough_attempts INTEGER DEFAULT 0,
         sect TEXT DEFAULT 'None',
         spiritual_root TEXT DEFAULT 'None',
         root_grade TEXT DEFAULT 'Mortal',
         inventory TEXT DEFAULT '{}',
         sect_contribution INTEGER DEFAULT 0,
-        achievements TEXT DEFAULT '[]'
+        achievements TEXT DEFAULT '[]',
+        missions_completed INTEGER DEFAULT 0,
+        body_cultivation INTEGER DEFAULT 0,
+        mind_cultivation INTEGER DEFAULT 0,
+        qi_cultivation INTEGER DEFAULT 0,
+        sword_cultivation INTEGER DEFAULT 0
     )`);
 
     // League of Legends tracking
@@ -328,6 +339,18 @@ client.on('messageCreate', async message => {
             case 'decline':
                 await cultivation.handleDeclineCommand(message);
                 break;
+            case 'style':
+                await cultivation.handleStyleCommand(message, args, db);
+                break;
+            case 'weapon':
+                await cultivation.handleWeaponCommand(message, args, db);
+                break;
+            case 'mission':
+                await cultivation.handleMissionCommand(message, db);
+                break;
+            case 'health':
+                await cultivation.handleHealthCommand(message, db);
+                break;
             case 'lol':
                 await lolTracker.handleLolCommand(message, args, db);
                 break;
@@ -410,7 +433,7 @@ async function handleHelpCommand(message) {
             { name: '🛡️ Moderation', value: '`*kick @user reason`\n`*ban @user reason`\n`*mute @user duration`\n`*unmute @user`', inline: true },
             { name: '🎵 Music', value: '`*play <song>`\n`*skip`\n`*volume [0-100]`\n`*queue`\n`*nowplaying`\n`*loop`\n`*shuffle`\n`*remove <position>`\n`*disconnect`\n`*stop`', inline: true },
             { name: '📊 Polls', value: '`*poll "Question" "Option1" "Option2"`\n`*reactionrole <emoji> <@role>`', inline: true },
-            { name: '⚔️ Cultivation Game', value: '`*cultivate`\n`*breakthrough`\n`*profile`\n`*root`\n`*sect`\n`*shop`\n`*strongest`\n`*richest`\n`*inventory`\n`*trade @user item qty`\n`*accept` / `*decline`', inline: true },
+            { name: '⚔️ Cultivation Game', value: '`*cultivate`\n`*profile`\n`*shop`\n`*strongest`\n`*richest`\n`*inventory`\n`*trade @user item qty`\n`*style [body/mind/qi/sword]`\n`*weapon [tier] [name]`\n`*mission`\n`*health`', inline: true },
             { name: '🎮 League of Legends', value: '`*lol <summoner> <region>`\n`*rank [@user]`', inline: true },
             { name: '⚙️ Utility', value: '`*ping`\n`*help`', inline: true }
         )

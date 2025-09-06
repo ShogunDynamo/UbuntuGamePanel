@@ -1,28 +1,81 @@
 const { EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle } = require('discord.js');
 
-// Cultivation realms and requirements
-const CULTIVATION_REALMS = {
-    1: { name: 'Mortal', maxLevel: 10, qiCost: 50, stoneReward: 1 },
-    11: { name: 'Body Refining', maxLevel: 20, qiCost: 100, stoneReward: 2 },
-    21: { name: 'Qi Condensation', maxLevel: 30, qiCost: 200, stoneReward: 5 },
-    31: { name: 'Foundation Building', maxLevel: 40, qiCost: 400, stoneReward: 10 },
-    41: { name: 'Core Formation', maxLevel: 50, qiCost: 800, stoneReward: 20 },
-    51: { name: 'Nascent Soul', maxLevel: 60, qiCost: 1600, stoneReward: 50 },
-    61: { name: 'Soul Transformation', maxLevel: 70, qiCost: 3200, stoneReward: 100 },
-    71: { name: 'Void Refinement', maxLevel: 80, qiCost: 6400, stoneReward: 200 },
-    81: { name: 'Integration', maxLevel: 90, qiCost: 12800, stoneReward: 500 },
-    91: { name: 'Mahayana', maxLevel: 100, qiCost: 25600, stoneReward: 1000 },
-    101: { name: 'True Immortal', maxLevel: 999, qiCost: 50000, stoneReward: 2000 }
+// Apotheosis Cultivation Realms (Authentic from manga)
+const APOTHEOSIS_REALMS = {
+    1: { name: 'Innate Realm', maxLevel: 10, qiCost: 50, stoneReward: 1, healthBonus: 100, description: 'Gang Energy flows through meridians' },
+    11: { name: 'Spirit Illumination', maxLevel: 20, qiCost: 100, stoneReward: 2, healthBonus: 200, description: 'Control over genuine and gang energy' },
+    21: { name: 'Spirit Core', maxLevel: 30, qiCost: 200, stoneReward: 5, healthBonus: 400, description: 'Laws of the World up to 2nd layer' },
+    31: { name: 'Void Tribulation', maxLevel: 40, qiCost: 400, stoneReward: 10, healthBonus: 800, description: 'Laws up to 3rd layer, transcended being' },
+    41: { name: 'Life and Death', maxLevel: 50, qiCost: 800, stoneReward: 20, healthBonus: 1600, description: 'Understanding of life and death cycle' },
+    51: { name: 'Divine Sea', maxLevel: 60, qiCost: 1600, stoneReward: 50, healthBonus: 3200, description: 'Divine consciousness awakening' },
+    61: { name: 'Divine Extremity', maxLevel: 70, qiCost: 3200, stoneReward: 100, healthBonus: 6400, description: 'Peak of divine understanding' },
+    71: { name: 'Divine Transformation', maxLevel: 80, qiCost: 6400, stoneReward: 200, healthBonus: 12800, description: 'Body becomes divine vessel' },
+    81: { name: 'World Lord', maxLevel: 90, qiCost: 12800, stoneReward: 500, healthBonus: 25600, description: 'Ruler of worlds' },
+    91: { name: 'Heavenly Venerable', maxLevel: 100, qiCost: 25600, stoneReward: 1000, healthBonus: 51200, description: 'Venerated by the heavens' },
+    101: { name: 'True God', maxLevel: 150, qiCost: 51200, stoneReward: 2000, healthBonus: 102400, description: 'Ascended to true godhood' },
+    151: { name: 'Saint', maxLevel: 200, qiCost: 102400, stoneReward: 5000, healthBonus: 204800, description: 'Sacred being of immense power' },
+    201: { name: 'Paramita', maxLevel: 300, qiCost: 204800, stoneReward: 10000, healthBonus: 409600, description: 'Beyond mortal comprehension' },
+    301: { name: 'Immortal', maxLevel: 500, qiCost: 409600, stoneReward: 25000, healthBonus: 819200, description: 'Eternal existence achieved' },
+    501: { name: 'Origin', maxLevel: 750, qiCost: 819200, stoneReward: 50000, healthBonus: 1638400, description: 'Source of all creation' },
+    751: { name: 'Chaos Ancient God', maxLevel: 1000, qiCost: 1638400, stoneReward: 100000, healthBonus: 3276800, description: 'Ancient being from primordial chaos' },
+    1001: { name: 'Source', maxLevel: 1500, qiCost: 3276800, stoneReward: 250000, healthBonus: 6553600, description: 'The fundamental source' },
+    1501: { name: 'Ultimate Lord', maxLevel: 2000, qiCost: 6553600, stoneReward: 500000, healthBonus: 13107200, description: 'Ultimate sovereign' },
+    2001: { name: 'Absolute God', maxLevel: 3000, qiCost: 13107200, stoneReward: 1000000, healthBonus: 26214400, description: 'Absolute divine being' },
+    3001: { name: 'World Master', maxLevel: 9999, qiCost: 26214400, stoneReward: 2000000, healthBonus: 52428800, description: 'Master of all worlds and realities' }
+};
+
+// Weapon Tiers from Apotheosis
+const WEAPON_TIERS = {
+    'Huang': { name: 'Yellow Grade', color: 0xFFD700, power: 1, description: 'Basic mortal weapons' },
+    'Xuan': { name: 'Black Grade', color: 0x2F2F2F, power: 2, description: 'Mysterious grade weapons' },
+    'Ling': { name: 'Spirit Grade', color: 0x9932CC, power: 5, description: 'Soul infused weapons' },
+    'Xian': { name: 'Immortal Grade', color: 0x00CED1, power: 10, description: 'Heavenly tier weapons' },
+    'Sheng': { name: 'Saint Grade', color: 0xFFFFFF, power: 25, description: 'Holy relics of immense power' },
+    'Shen': { name: 'Divine Grade', color: 0xFF6347, power: 50, description: 'Divine artifacts' },
+    'Supreme': { name: 'Supreme Divine', color: 0xFF1493, power: 100, description: 'Ultimate divine weapons' },
+    'Primordial': { name: 'Primordial Chaos', color: 0x8A2BE2, power: 250, description: 'Weapons from primordial chaos' }
+};
+
+// Cultivation Styles
+const CULTIVATION_STYLES = {
+    'Body': { 
+        name: 'Body Cultivation', 
+        description: 'Strengthening physical body with spiritual energy',
+        healthMultiplier: 2.0,
+        qiEfficiency: 0.8,
+        specialAbility: 'Physical Invincibility'
+    },
+    'Mind': { 
+        name: 'Mental Cultivation', 
+        description: 'Comprehending the Dao and natural laws',
+        healthMultiplier: 1.2,
+        qiEfficiency: 1.5,
+        specialAbility: 'Dao Understanding'
+    },
+    'Qi': { 
+        name: 'Spiritual Energy Cultivation', 
+        description: 'Gathering and refining vital spiritual energy',
+        healthMultiplier: 1.0,
+        qiEfficiency: 1.0,
+        specialAbility: 'Energy Mastery'
+    },
+    'Sword': { 
+        name: 'Sword Cultivation', 
+        description: 'Dedicated path of the sword with Sword Intent',
+        healthMultiplier: 1.3,
+        qiEfficiency: 1.2,
+        specialAbility: 'Sword Intent Manifestation'
+    }
 };
 
 function getCurrentRealm(level) {
-    const realmKeys = Object.keys(CULTIVATION_REALMS).map(Number).sort((a, b) => b - a);
+    const realmKeys = Object.keys(APOTHEOSIS_REALMS).map(Number).sort((a, b) => b - a);
     for (const key of realmKeys) {
         if (level >= key) {
-            return CULTIVATION_REALMS[key];
+            return APOTHEOSIS_REALMS[key];
         }
     }
-    return CULTIVATION_REALMS[1];
+    return APOTHEOSIS_REALMS[1];
 }
 
 async function handleCultivateCommand(message, db) {
@@ -1098,6 +1151,303 @@ async function handleDeclineCommand(message) {
     }
 }
 
+// Cultivation Style Selection
+async function handleStyleCommand(message, args, db) {
+    const userId = message.author.id;
+    
+    if (args.length === 0) {
+        // Show current style and available options
+        db.get(`SELECT cultivation_style FROM cultivation_users WHERE user_id = ?`, [userId], (err, user) => {
+            if (err) {
+                console.error('Database error:', err);
+                return message.reply('❌ Database error occurred!');
+            }
+            
+            const currentStyle = user ? user.cultivation_style : 'Qi';
+            
+            const embed = new EmbedBuilder()
+                .setTitle('🌟 Cultivation Styles')
+                .setDescription('Choose your path of cultivation. Each style offers unique benefits and abilities.')
+                .setColor(0x9932CC)
+                .setImage('attachment://Meditating_cultivation_character_64235464.png')
+                .addFields(
+                    { 
+                        name: '💪 Body Cultivation', 
+                        value: `**${CULTIVATION_STYLES.Body.description}**\n• Health: +100%\n• Qi Efficiency: -20%\n• Special: ${CULTIVATION_STYLES.Body.specialAbility}`, 
+                        inline: true 
+                    },
+                    { 
+                        name: '🧠 Mind Cultivation', 
+                        value: `**${CULTIVATION_STYLES.Mind.description}**\n• Health: +20%\n• Qi Efficiency: +50%\n• Special: ${CULTIVATION_STYLES.Mind.specialAbility}`, 
+                        inline: true 
+                    },
+                    { 
+                        name: '⚡ Qi Cultivation', 
+                        value: `**${CULTIVATION_STYLES.Qi.description}**\n• Health: Normal\n• Qi Efficiency: Normal\n• Special: ${CULTIVATION_STYLES.Qi.specialAbility}`, 
+                        inline: true 
+                    },
+                    { 
+                        name: '⚔️ Sword Cultivation', 
+                        value: `**${CULTIVATION_STYLES.Sword.description}**\n• Health: +30%\n• Qi Efficiency: +20%\n• Special: ${CULTIVATION_STYLES.Sword.specialAbility}`, 
+                        inline: true 
+                    }
+                )
+                .setFooter({ text: `Current Style: ${CULTIVATION_STYLES[currentStyle].name} | Use !style [type] to change` });
+            
+            message.reply({ 
+                embeds: [embed],
+                files: ['./static/images/Meditating_cultivation_character_64235464.png']
+            });
+        });
+        return;
+    }
+    
+    const newStyle = args[0].charAt(0).toUpperCase() + args[0].slice(1).toLowerCase();
+    
+    if (!CULTIVATION_STYLES[newStyle]) {
+        return message.reply('❌ Invalid cultivation style! Choose from: Body, Mind, Qi, or Sword');
+    }
+    
+    db.run(`UPDATE cultivation_users SET cultivation_style = ? WHERE user_id = ?`, 
+        [newStyle, userId], function(err) {
+        if (err) {
+            console.error('Database error:', err);
+            return message.reply('❌ Failed to update cultivation style!');
+        }
+        
+        const style = CULTIVATION_STYLES[newStyle];
+        const embed = new EmbedBuilder()
+            .setTitle('🌟 Cultivation Style Changed!')
+            .setDescription(`You have chosen the path of **${style.name}**\n\n*${style.description}*`)
+            .addFields(
+                { name: '✨ Special Ability', value: style.specialAbility, inline: true },
+                { name: '❤️ Health Modifier', value: `${Math.round((style.healthMultiplier - 1) * 100)}%`, inline: true },
+                { name: '⚡ Qi Efficiency', value: `${Math.round((style.qiEfficiency - 1) * 100)}%`, inline: true }
+            )
+            .setColor(0x9932CC)
+            .setImage('attachment://Cultivation_breakthrough_energy_776494e7.png');
+        
+        message.reply({ 
+            embeds: [embed],
+            files: ['./static/images/Cultivation_breakthrough_energy_776494e7.png']
+        });
+    });
+}
+
+// Weapon Management
+async function handleWeaponCommand(message, args, db) {
+    const userId = message.author.id;
+    
+    if (args.length === 0) {
+        // Show current weapon and available tiers
+        db.get(`SELECT weapon_tier, weapon_name FROM cultivation_users WHERE user_id = ?`, [userId], (err, user) => {
+            if (err) {
+                console.error('Database error:', err);
+                return message.reply('❌ Database error occurred!');
+            }
+            
+            const currentTier = user ? user.weapon_tier : 'Huang';
+            const currentName = user ? user.weapon_name : 'Basic Sword';
+            
+            let description = `**Current Weapon:** ${currentName} (${WEAPON_TIERS[currentTier].name})\n\n**Available Weapon Tiers:**\n\n`;
+            
+            for (const [tier, info] of Object.entries(WEAPON_TIERS)) {
+                description += `**${info.name}** - ${info.description} (Power: ${info.power}x)\n`;
+            }
+            
+            const embed = new EmbedBuilder()
+                .setTitle('⚔️ Weapon System')
+                .setDescription(description)
+                .setColor(WEAPON_TIERS[currentTier].color)
+                .setImage('attachment://Cultivation_artifacts_treasure_7d36164a.png')
+                .setFooter({ text: 'Use !weapon [tier] [name] to set a new weapon' });
+            
+            message.reply({ 
+                embeds: [embed],
+                files: ['./static/images/Cultivation_artifacts_treasure_7d36164a.png']
+            });
+        });
+        return;
+    }
+    
+    if (args.length < 2) {
+        return message.reply('❌ Usage: `!weapon [tier] [weapon name]`\nExample: `!weapon Xuan Shadow Blade`');
+    }
+    
+    const tierInput = args[0].charAt(0).toUpperCase() + args[0].slice(1).toLowerCase();
+    const weaponName = args.slice(1).join(' ');
+    
+    // Handle alternative tier names
+    let tier = tierInput;
+    if (tierInput === 'Yellow') tier = 'Huang';
+    if (tierInput === 'Black') tier = 'Xuan';
+    if (tierInput === 'Spirit') tier = 'Ling';
+    if (tierInput === 'Immortal') tier = 'Xian';
+    if (tierInput === 'Saint') tier = 'Sheng';
+    if (tierInput === 'Divine') tier = 'Shen';
+    
+    if (!WEAPON_TIERS[tier]) {
+        return message.reply('❌ Invalid weapon tier! Available tiers: Huang, Xuan, Ling, Xian, Sheng, Shen, Supreme, Primordial');
+    }
+    
+    db.run(`UPDATE cultivation_users SET weapon_tier = ?, weapon_name = ? WHERE user_id = ?`, 
+        [tier, weaponName, userId], function(err) {
+        if (err) {
+            console.error('Database error:', err);
+            return message.reply('❌ Failed to update weapon!');
+        }
+        
+        const weaponInfo = WEAPON_TIERS[tier];
+        const embed = new EmbedBuilder()
+            .setTitle('⚔️ Weapon Acquired!')
+            .setDescription(`You have obtained **${weaponName}**!`)
+            .addFields(
+                { name: '🏆 Tier', value: weaponInfo.name, inline: true },
+                { name: '⚡ Power', value: `${weaponInfo.power}x`, inline: true },
+                { name: '📜 Description', value: weaponInfo.description, inline: false }
+            )
+            .setColor(weaponInfo.color)
+            .setImage('attachment://Cultivation_artifacts_treasure_7d36164a.png');
+        
+        message.reply({ 
+            embeds: [embed],
+            files: ['./static/images/Cultivation_artifacts_treasure_7d36164a.png']
+        });
+    });
+}
+
+// Mission System
+async function handleMissionCommand(message, db) {
+    const userId = message.author.id;
+    
+    db.get(`SELECT * FROM cultivation_users WHERE user_id = ?`, [userId], (err, user) => {
+        if (err) {
+            console.error('Database error:', err);
+            return message.reply('❌ Database error occurred!');
+        }
+        
+        if (!user) {
+            return message.reply('🌱 You need to start cultivating first! Use `!cultivate` to begin your journey.');
+        }
+        
+        const now = Date.now();
+        const lastMission = user.last_mission ? new Date(user.last_mission).getTime() : 0;
+        const cooldown = 3600000; // 1 hour
+        
+        if (lastMission && (now - lastMission) < cooldown) {
+            const timeLeft = Math.ceil((cooldown - (now - lastMission)) / 60000);
+            return message.reply(`⏰ You must wait ${timeLeft} more minutes before taking another mission!`);
+        }
+        
+        const style = CULTIVATION_STYLES[user.cultivation_style];
+        const currentRealm = getCurrentRealm(user.cultivation_level);
+        
+        // Mission difficulty based on cultivation level
+        const missionTypes = [
+            { name: 'Herb Gathering', healthCost: 50, reward: 'Spiritual Stones', amount: Math.floor(currentRealm.stoneReward * 0.5) },
+            { name: 'Beast Hunting', healthCost: 100, reward: 'Cultivation Experience', amount: Math.floor(currentRealm.qiCost * 0.3) },
+            { name: 'Dao Comprehension', healthCost: 30, reward: 'Qi Points', amount: Math.floor(user.qi_points * 0.2) },
+            { name: 'Sect Protection', healthCost: 150, reward: 'Rare Pills', amount: 1 },
+            { name: 'Ancient Ruins Exploration', healthCost: 200, reward: 'Weapon Materials', amount: 1 }
+        ];
+        
+        const mission = missionTypes[Math.floor(Math.random() * missionTypes.length)];
+        const adjustedHealthCost = Math.floor(mission.healthCost / style.healthMultiplier);
+        
+        if (user.health_points < adjustedHealthCost) {
+            return message.reply(`❤️ You need at least ${adjustedHealthCost} health points for this mission! Current health: ${user.health_points}/${user.max_health}`);
+        }
+        
+        // Execute mission
+        const newHealth = user.health_points - adjustedHealthCost;
+        const newMissions = user.missions_completed + 1;
+        
+        let updateQuery = `UPDATE cultivation_users SET health_points = ?, missions_completed = ?, last_mission = ? WHERE user_id = ?`;
+        let updateParams = [newHealth, newMissions, new Date().toISOString(), userId];
+        
+        // Apply mission rewards
+        if (mission.reward === 'Spiritual Stones') {
+            updateQuery = `UPDATE cultivation_users SET health_points = ?, missions_completed = ?, last_mission = ?, spiritual_stones = spiritual_stones + ? WHERE user_id = ?`;
+            updateParams = [newHealth, newMissions, new Date().toISOString(), mission.amount, userId];
+        } else if (mission.reward === 'Qi Points') {
+            updateQuery = `UPDATE cultivation_users SET health_points = ?, missions_completed = ?, last_mission = ?, qi_points = qi_points + ? WHERE user_id = ?`;
+            updateParams = [newHealth, newMissions, new Date().toISOString(), mission.amount, userId];
+        }
+        
+        db.run(updateQuery, updateParams, function(err) {
+            if (err) {
+                console.error('Database error:', err);
+                return message.reply('❌ Mission failed due to database error!');
+            }
+            
+            const embed = new EmbedBuilder()
+                .setTitle('🎯 Mission Completed!')
+                .setDescription(`**${mission.name}** - Success!`)
+                .addFields(
+                    { name: '💰 Reward', value: `${mission.amount} ${mission.reward}`, inline: true },
+                    { name: '❤️ Health Cost', value: `${adjustedHealthCost} HP`, inline: true },
+                    { name: '📊 Missions Completed', value: newMissions.toString(), inline: true },
+                    { name: '❤️ Current Health', value: `${newHealth}/${user.max_health}`, inline: false }
+                )
+                .setColor(0x00FF00)
+                .setImage('attachment://Cultivation_realm_landscape_742615ac.png')
+                .setFooter({ text: `Style Bonus: ${style.name} reduces health cost by ${Math.round((1 - 1/style.healthMultiplier) * 100)}%` });
+            
+            message.reply({ 
+                embeds: [embed],
+                files: ['./static/images/Cultivation_realm_landscape_742615ac.png']
+            });
+        });
+    });
+}
+
+// Health Management
+async function handleHealthCommand(message, db) {
+    const userId = message.author.id;
+    
+    db.get(`SELECT health_points, max_health, cultivation_style FROM cultivation_users WHERE user_id = ?`, [userId], (err, user) => {
+        if (err) {
+            console.error('Database error:', err);
+            return message.reply('❌ Database error occurred!');
+        }
+        
+        if (!user) {
+            return message.reply('🌱 You need to start cultivating first! Use `!cultivate` to begin your journey.');
+        }
+        
+        const healthPercent = Math.round((user.health_points / user.max_health) * 100);
+        const style = CULTIVATION_STYLES[user.cultivation_style];
+        
+        let healthBar = '';
+        const barLength = 20;
+        const filledBars = Math.round((user.health_points / user.max_health) * barLength);
+        
+        for (let i = 0; i < barLength; i++) {
+            if (i < filledBars) {
+                healthBar += '█';
+            } else {
+                healthBar += '░';
+            }
+        }
+        
+        const embed = new EmbedBuilder()
+            .setTitle('❤️ Health Status')
+            .setDescription(`**${style.name}** provides +${Math.round((style.healthMultiplier - 1) * 100)}% health bonus`)
+            .addFields(
+                { name: '💖 Current Health', value: `${user.health_points}/${user.max_health} (${healthPercent}%)`, inline: true },
+                { name: '📊 Health Bar', value: `\`${healthBar}\``, inline: false },
+                { name: '💡 Recovery Tips', value: '• Rest naturally recovers 50 HP per hour\n• Use healing pills from the shop\n• Body cultivation style provides maximum health', inline: false }
+            )
+            .setColor(healthPercent > 70 ? 0x00FF00 : healthPercent > 30 ? 0xFFD700 : 0xFF0000)
+            .setImage('attachment://Meditating_cultivation_character_64235464.png');
+        
+        message.reply({ 
+            embeds: [embed],
+            files: ['./static/images/Meditating_cultivation_character_64235464.png']
+        });
+    });
+}
+
 module.exports = {
     handleCultivateCommand,
     handleBreakthroughCommand,
@@ -1112,8 +1462,14 @@ module.exports = {
     handleTradeCommand,
     handleAcceptCommand,
     handleDeclineCommand,
+    handleStyleCommand,
+    handleWeaponCommand,
+    handleMissionCommand,
+    handleHealthCommand,
     getCurrentRealm,
-    CULTIVATION_REALMS,
+    APOTHEOSIS_REALMS,
+    WEAPON_TIERS,
+    CULTIVATION_STYLES,
     SPIRITUAL_ROOTS,
     CULTIVATION_SECTS,
     SHOP_ITEMS,
