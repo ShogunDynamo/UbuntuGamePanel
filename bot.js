@@ -351,6 +351,12 @@ client.on('messageCreate', async message => {
             case 'health':
                 await cultivation.handleHealthCommand(message, db);
                 break;
+            case 'root-potions':
+                await cultivation.handleRootPotionsCommand(message, db);
+                break;
+            case 'upgrade-root':
+                await cultivation.handleUpgradeRootCommand(message, args, db);
+                break;
             case 'lol':
                 await lolTracker.handleLolCommand(message, args, db);
                 break;
@@ -433,7 +439,7 @@ async function handleHelpCommand(message) {
             { name: '🛡️ Moderation', value: '`*kick @user reason`\n`*ban @user reason`\n`*mute @user duration`\n`*unmute @user`', inline: true },
             { name: '🎵 Music', value: '`*play <song>`\n`*skip`\n`*volume [0-100]`\n`*queue`\n`*nowplaying`\n`*loop`\n`*shuffle`\n`*remove <position>`\n`*disconnect`\n`*stop`', inline: true },
             { name: '📊 Polls', value: '`*poll "Question" "Option1" "Option2"`\n`*reactionrole <emoji> <@role>`', inline: true },
-            { name: '⚔️ Cultivation Game', value: '`*cultivate`\n`*profile`\n`*shop`\n`*strongest`\n`*richest`\n`*inventory`\n`*trade @user item qty`\n`*style [body/mind/qi/sword]`\n`*weapon [tier] [name]`\n`*mission`\n`*health`', inline: true },
+            { name: '⚔️ Cultivation Game', value: '`*cultivate`\n`*profile`\n`*shop`\n`*strongest`\n`*richest`\n`*inventory`\n`*trade @user item qty`\n`*style [body/mind/qi/sword]`\n`*weapon [tier] [name]`\n`*mission`\n`*health`\n`*root-potions`\n`*upgrade-root [potion]`', inline: true },
             { name: '🎮 League of Legends', value: '`*lol <summoner> <region>`\n`*rank [@user]`', inline: true },
             { name: '⚙️ Utility', value: '`*ping`\n`*help`', inline: true }
         )
