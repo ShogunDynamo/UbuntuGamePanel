@@ -2065,7 +2065,7 @@ async function handleMissionCommand(message, db, args) {
             dangerDescription: selectedDanger.description,
             dangerEmoji: selectedDanger.emoji
         };
-        const adjustedHealthCost = Math.floor(mission.healthCost / style.healthMultiplier);
+        const adjustedHealthCost = Math.floor(mission.healthCost * style.healthMultiplier);
         
         // Check if user has enough health (minimum 5% of max health)
         const minHealth = Math.floor(user.max_health * 0.05);
@@ -2081,7 +2081,9 @@ async function handleMissionCommand(message, db, args) {
             'Safe': 0.1,      // 95% success rate
             'Moderate': 0.0,  // 85% success rate  
             'Dangerous': -0.15, // 70% success rate
+            'Risky': -0.25,    // 60% success rate
             'Extreme': -0.3,   // 55% success rate
+            'Deadly': -0.4,    // 45% success rate
             'Legendary': -0.45  // 40% success rate
         };
         
@@ -2093,12 +2095,12 @@ async function handleMissionCommand(message, db, args) {
         let missionOutcome;
         
         if (missionSuccess) {
-            // Success: lose less health (70% of original cost)
-            actualHealthCost = Math.floor(adjustedHealthCost * 0.7);
+            // Success: lose normal health cost
+            actualHealthCost = adjustedHealthCost;
             missionOutcome = 'success';
         } else {
-            // Failure: lose more health (130% of original cost)
-            actualHealthCost = Math.floor(adjustedHealthCost * 1.3);
+            // Failure: lose more health (150% of original cost)
+            actualHealthCost = Math.floor(adjustedHealthCost * 1.5);
             missionOutcome = 'failure';
         }
         
