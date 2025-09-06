@@ -312,27 +312,33 @@ async function extractPlayerData($, summonerName, htmlContent) {
             }
         }
         
-        // Extract recent champions
-        const championElements = $('.champion-box, .most-champion-stats, [class*="champion"]').slice(0, 5);
+        // Extract recent champions using the specific OP.GG structure
+        const championList = $('ul.flex.w-full.flex-col li.box-border.flex.w-full.items-center');
         
-        championElements.each((index, element) => {
+        championList.each((index, element) => {
+            if (index >= 3) return; // Only get top 3 champions
+            
             const champEl = $(element);
-            const champName = champEl.find('.champion-name, .name, [class*="name"]').text().trim() ||
-                            champEl.attr('data-champion-name') ||
-                            champEl.find('img').attr('alt');
             
-            const playedText = champEl.find('.played, .games, [class*="played"], [class*="games"]').text().trim();
-            const winRateText = champEl.find('.winrate, .win-rate, [class*="winrate"]').text().trim();
+            // Get champion name from the img alt attribute or link text
+            const champName = champEl.find('img').attr('alt') || 
+                             champEl.find('a[href*="/champions/"]').text().trim();
             
-            if (champName) {
-                const played = playedText.replace(/[^0-9]/g, '') || 'N/A';
-                const winRate = winRateText.match(/(\d+)%/) ? winRateText.match(/(\d+)%/)[1] : 'N/A';
-                
+            // Get win rate from the specific span
+            const winRateText = champEl.find('span[data-tooltip-content="Win rate"]').text().trim();
+            const winRate = winRateText.replace('%', '') || 'N/A';
+            
+            // Get games played from the text after win rate
+            const gamesText = champEl.find('.text-2xs.text-gray-400').last().text().trim();
+            const games = gamesText.replace(/[^0-9]/g, '') || 'N/A';
+            
+            if (champName && champName.length > 0) {
                 playerData.recentChampions.push({
                     name: champName,
-                    played: played,
+                    played: games,
                     winRate: winRate
                 });
+                console.log(`Found champion: ${champName} - ${winRate}% WR (${games} games)`);
             }
         });
         
