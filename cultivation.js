@@ -1855,6 +1855,11 @@ async function handleWeaponTrialCommand(message, args, db) {
 
 // Health Regeneration Function
 function regenerateHealth(user) {
+    // Don't regenerate health if user is dead (under death penalty)
+    if (checkDeathPenalty(user)) {
+        return user;
+    }
+    
     if (!user.last_health_regen) {
         user.last_health_regen = new Date().toISOString();
         return user;
@@ -1864,7 +1869,7 @@ function regenerateHealth(user) {
     const lastRegen = new Date(user.last_health_regen).getTime();
     const minutesPassed = Math.floor((now - lastRegen) / 60000); // Minutes since last regen
     
-    if (minutesPassed > 0 && user.health_points < user.max_health) {
+    if (minutesPassed > 0 && user.health_points < user.max_health && user.health_points > 0) {
         // Base regeneration rate: 1% per minute
         let regenRate = 0.01;
         
