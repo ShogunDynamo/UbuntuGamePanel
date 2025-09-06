@@ -527,38 +527,6 @@ async function handleBreakthroughCommand(message, db) {
                 files: ['./static/images/Cultivation_realm_landscape_742615ac.png']
             });
         }
-                .setDescription(`Congratulations! You've advanced to the next level!`)
-                .addFields(
-                    { name: '📈 New Level', value: `${nextLevel}`, inline: true },
-                    { name: '🏮 Realm', value: nextRealm.name, inline: true },
-                    { name: '💎 Stones Used', value: `${requiredStones}`, inline: true }
-                );
-            
-            if (isRealmBreakthrough) {
-                embed.setDescription(`🎉 **REALM BREAKTHROUGH!** 🎉\nYou've ascended to the ${nextRealm.name} realm!`);
-                embed.setThumbnail('https://i.imgur.com/breakthrough.gif');
-            }
-            
-            message.reply({ embeds: [embed] });
-        } else {
-            db.run(`UPDATE cultivation_users 
-                    SET spiritual_stones = spiritual_stones - ?,
-                        breakthrough_attempts = breakthrough_attempts + 1
-                    WHERE user_id = ?`, 
-                   [Math.floor(requiredStones / 2), userId]);
-            
-            const embed = new EmbedBuilder()
-                .setTitle('💥 Breakthrough Failed!')
-                .setColor('#ff0000')
-                .setDescription(`Your breakthrough attempt failed! The heavens reject your advancement.`)
-                .addFields(
-                    { name: '💎 Stones Lost', value: `${Math.floor(requiredStones / 2)}`, inline: true },
-                    { name: '🔄 Attempts', value: `${user.breakthrough_attempts + 1}`, inline: true }
-                )
-                .setFooter({ text: 'Gather more spiritual stones and try again!' });
-            
-            message.reply({ embeds: [embed] });
-        }
     });
 }
 
