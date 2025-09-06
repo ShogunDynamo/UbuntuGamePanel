@@ -420,11 +420,66 @@ const SPIRITUAL_ROOTS = {
 };
 
 const ROOT_GRADES = {
-    'Mortal': { multiplier: 1.0, color: '#808080', rarity: 0.6 },
-    'Earth': { multiplier: 1.2, color: '#8B4513', rarity: 0.25 },
-    'Heaven': { multiplier: 1.5, color: '#FFD700', rarity: 0.1 },
-    'Divine': { multiplier: 2.0, color: '#FF1493', rarity: 0.04 },
-    'Primordial': { multiplier: 3.0, color: '#9400D3', rarity: 0.01 }
+    'Mortal': { multiplier: 1.0, color: '#808080', rarity: 0.6, description: 'Basic spiritual affinity' },
+    'Earth': { multiplier: 1.3, color: '#8B4513', rarity: 0.25, description: 'Enhanced spiritual connection' },
+    'Heaven': { multiplier: 1.7, color: '#4169E1', rarity: 0.1, description: 'Superior spiritual talent' },
+    'Divine': { multiplier: 2.5, color: '#FF4500', rarity: 0.04, description: 'Exceptional spiritual genius' },
+    'Immortal': { multiplier: 4.0, color: '#FFD700', rarity: 0.009, description: 'Legendary spiritual prodigy' },
+    'Chaos': { multiplier: 6.0, color: '#8A2BE2', rarity: 0.001, description: 'Mythical chaos-touched soul' }
+};
+
+// Root Enhancement Potions
+const ROOT_POTIONS = {
+    'Root Cleansing Pill': {
+        name: 'Root Cleansing Pill',
+        description: 'Purifies spiritual roots, upgrading Mortal → Earth grade',
+        fromGrade: 'Mortal',
+        toGrade: 'Earth',
+        cost: 500,
+        materials: ['Spirit Grass', 'Purification Crystal'],
+        rarity: 'Common',
+        color: 0x8B4513
+    },
+    'Heaven Ascension Elixir': {
+        name: 'Heaven Ascension Elixir',
+        description: 'Elevates spiritual potential, upgrading Earth → Heaven grade',
+        fromGrade: 'Earth',
+        toGrade: 'Heaven',
+        cost: 2000,
+        materials: ['Cloud Essence', 'Celestial Dew', 'Thunder Stone'],
+        rarity: 'Rare',
+        color: 0x4169E1
+    },
+    'Divine Transformation Pill': {
+        name: 'Divine Transformation Pill',
+        description: 'Unlocks divine potential, upgrading Heaven → Divine grade',
+        fromGrade: 'Heaven',
+        toGrade: 'Divine',
+        cost: 8000,
+        materials: ['Divine Fragment', 'Phoenix Feather', 'Dragon Scale'],
+        rarity: 'Epic',
+        color: 0xFF4500
+    },
+    'Immortal Soul Elixir': {
+        name: 'Immortal Soul Elixir',
+        description: 'Achieves immortal-grade roots, upgrading Divine → Immortal grade',
+        fromGrade: 'Divine',
+        toGrade: 'Immortal',
+        cost: 25000,
+        materials: ['Immortal Qi', 'Soul Crystal', 'Eternal Flame'],
+        rarity: 'Legendary',
+        color: 0xFFD700
+    },
+    'Chaos Origin Pill': {
+        name: 'Chaos Origin Pill',
+        description: 'Ultimate root enhancement, upgrading Immortal → Chaos grade',
+        fromGrade: 'Immortal',
+        toGrade: 'Chaos',
+        cost: 100000,
+        materials: ['Chaos Fragment', 'Origin Essence', 'World Heart'],
+        rarity: 'Mythical',
+        color: 0x8A2BE2
+    }
 };
 
 // Cultivation Sects
@@ -1445,6 +1500,144 @@ async function handleHealthCommand(message, db) {
         message.reply({ 
             embeds: [embed],
             files: ['./static/images/Meditating_cultivation_character_64235464.png']
+        });
+    });
+}
+
+// Root Potions Shop
+async function handleRootPotionsCommand(message, db) {
+    const userId = message.author.id;
+    
+    db.get(`SELECT spiritual_stones, root_grade FROM cultivation_users WHERE user_id = ?`, [userId], (err, user) => {
+        if (err) {
+            console.error('Database error:', err);
+            return message.reply('❌ Database error occurred!');
+        }
+        
+        if (!user) {
+            return message.reply('🌱 You need to start cultivating first! Use `!cultivate` to begin your journey.');
+        }
+        
+        const currentGrade = user.root_grade || 'Mortal';
+        let description = `**Your Current Root Grade:** ${currentGrade} (${ROOT_GRADES[currentGrade].description})\n`;
+        description += `**Your Spiritual Stones:** ${user.spiritual_stones}\n\n`;
+        description += `**Available Enhancement Potions:**\n\n`;
+        
+        for (const [potionName, potion] of Object.entries(ROOT_POTIONS)) {
+            const canUpgrade = currentGrade === potion.fromGrade;
+            const statusIcon = canUpgrade ? '✅' : '❌';
+            const materials = potion.materials.join(', ');
+            
+            description += `${statusIcon} **${potion.name}** (${potion.rarity})\n`;
+            description += `${potion.description}\n`;
+            description += `💎 Cost: ${potion.cost} stones | 🧪 Materials: ${materials}\n\n`;
+        }
+        
+        const embed = new EmbedBuilder()
+            .setTitle('🧪 Root Enhancement Potions')
+            .setDescription(description)
+            .setColor(ROOT_GRADES[currentGrade].color)
+            .setImage('attachment://Cultivation_pills_alchemy_89c6d52b.png')
+            .setFooter({ text: 'Use !upgrade-root [potion name] to enhance your spiritual roots' });
+        
+        message.reply({ 
+            embeds: [embed],
+            files: ['./static/images/Cultivation_pills_alchemy_89c6d52b.png']
+        });
+    });
+}
+
+// Upgrade Spiritual Root
+async function handleUpgradeRootCommand(message, args, db) {
+    const userId = message.author.id;
+    
+    if (args.length === 0) {
+        return message.reply('❌ Usage: `!upgrade-root [potion name]`\nExample: `!upgrade-root Root Cleansing Pill`');
+    }
+    
+    const potionName = args.join(' ');
+    const potion = ROOT_POTIONS[potionName];
+    
+    if (!potion) {
+        return message.reply('❌ Invalid potion name! Use `!root-potions` to see available potions.');
+    }
+    
+    db.get(`SELECT * FROM cultivation_users WHERE user_id = ?`, [userId], (err, user) => {
+        if (err) {
+            console.error('Database error:', err);
+            return message.reply('❌ Database error occurred!');
+        }
+        
+        if (!user) {
+            return message.reply('🌱 You need to start cultivating first! Use `!cultivate` to begin your journey.');
+        }
+        
+        const currentGrade = user.root_grade || 'Mortal';
+        
+        // Check if user can upgrade with this potion
+        if (currentGrade !== potion.fromGrade) {
+            return message.reply(`❌ You cannot use ${potion.name}! Your current grade is ${currentGrade}, but this potion requires ${potion.fromGrade} grade.`);
+        }
+        
+        // Check if user has enough spiritual stones
+        if (user.spiritual_stones < potion.cost) {
+            return message.reply(`❌ You need ${potion.cost} spiritual stones but only have ${user.spiritual_stones}!`);
+        }
+        
+        // Check materials in inventory
+        const inventory = JSON.parse(user.inventory || '{}');
+        const missingMaterials = [];
+        
+        for (const material of potion.materials) {
+            if (!inventory[material] || inventory[material] < 1) {
+                missingMaterials.push(material);
+            }
+        }
+        
+        if (missingMaterials.length > 0) {
+            return message.reply(`❌ You are missing required materials: ${missingMaterials.join(', ')}\nYou can find these through missions or purchase them from the shop!`);
+        }
+        
+        // Perform upgrade
+        const newStones = user.spiritual_stones - potion.cost;
+        const newInventory = { ...inventory };
+        
+        // Remove materials from inventory
+        for (const material of potion.materials) {
+            newInventory[material] = (newInventory[material] || 0) - 1;
+            if (newInventory[material] <= 0) {
+                delete newInventory[material];
+            }
+        }
+        
+        db.run(`UPDATE cultivation_users SET root_grade = ?, spiritual_stones = ?, inventory = ? WHERE user_id = ?`, 
+            [potion.toGrade, newStones, JSON.stringify(newInventory), userId], function(err) {
+            if (err) {
+                console.error('Database error:', err);
+                return message.reply('❌ Failed to upgrade spiritual root!');
+            }
+            
+            const newGrade = ROOT_GRADES[potion.toGrade];
+            const oldGrade = ROOT_GRADES[potion.fromGrade];
+            
+            const embed = new EmbedBuilder()
+                .setTitle('🌟 Spiritual Root Enhanced!')
+                .setDescription(`Your spiritual root has been successfully upgraded!`)
+                .addFields(
+                    { name: '📈 Grade Upgrade', value: `${potion.fromGrade} → ${potion.toGrade}`, inline: true },
+                    { name: '⚡ Power Multiplier', value: `${oldGrade.multiplier}x → ${newGrade.multiplier}x`, inline: true },
+                    { name: '💰 Cost', value: `${potion.cost} stones`, inline: true },
+                    { name: '✨ New Description', value: newGrade.description, inline: false },
+                    { name: '💎 Remaining Stones', value: newStones.toString(), inline: true }
+                )
+                .setColor(potion.color)
+                .setImage('attachment://Cultivation_breakthrough_energy_776494e7.png')
+                .setFooter({ text: 'Your cultivation potential has increased dramatically!' });
+            
+            message.reply({ 
+                embeds: [embed],
+                files: ['./static/images/Cultivation_breakthrough_energy_776494e7.png']
+            });
         });
     });
 }
