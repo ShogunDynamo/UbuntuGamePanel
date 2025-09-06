@@ -742,7 +742,7 @@ async function handleStrongestCommand(message, db) {
             .setTitle('🏆 Strongest Cultivators Leaderboard')
             .setDescription('*The most powerful cultivators in the realm*')
             .setColor(0xFFD700)
-            .setThumbnail('https://i.imgur.com/QJF3p7z.png');
+            .setImage('attachment://Cultivation_leaderboard_celestial_743a2174.png');
         
         let description = '';
         for (let i = 0; i < users.length; i++) {
@@ -760,7 +760,10 @@ async function handleStrongestCommand(message, db) {
         }
         
         embed.setDescription(description);
-        message.reply({ embeds: [embed] });
+        message.reply({ 
+            embeds: [embed],
+            files: ['./static/images/Cultivation_leaderboard_celestial_743a2174.png']
+        });
     });
 }
 
@@ -779,7 +782,7 @@ async function handleRichestCommand(message, db) {
             .setTitle('💎 Richest Cultivators Leaderboard')
             .setDescription('*The wealthiest cultivators in the realm*')
             .setColor(0x00CED1)
-            .setThumbnail('https://i.imgur.com/QJF3p7z.png');
+            .setImage('attachment://Cultivation_leaderboard_celestial_743a2174.png');
         
         let description = '';
         for (let i = 0; i < users.length; i++) {
@@ -796,7 +799,10 @@ async function handleRichestCommand(message, db) {
         }
         
         embed.setDescription(description);
-        message.reply({ embeds: [embed] });
+        message.reply({ 
+            embeds: [embed],
+            files: ['./static/images/Cultivation_leaderboard_celestial_743a2174.png']
+        });
     });
 }
 
@@ -825,7 +831,7 @@ async function handleInventoryCommand(message, db) {
         const embed = new EmbedBuilder()
             .setTitle('🎒 Your Cultivation Inventory')
             .setColor(0x8B4513)
-            .setThumbnail('https://i.imgur.com/QJF3p7z.png');
+            .setImage('attachment://Cultivation_artifacts_treasure_7d36164a.png');
         
         if (Object.keys(inventory).length === 0) {
             embed.setDescription('*Your inventory is empty. Visit the shop to acquire cultivation items!*');
@@ -843,7 +849,10 @@ async function handleInventoryCommand(message, db) {
         }
         
         embed.setFooter({ text: `💎 ${user.spiritual_stones.toLocaleString()} Spiritual Stones` });
-        message.reply({ embeds: [embed] });
+        message.reply({ 
+            embeds: [embed],
+            files: ['./static/images/Cultivation_artifacts_treasure_7d36164a.png']
+        });
     });
 }
 
@@ -913,10 +922,14 @@ async function handleTradeCommand(message, args, db) {
                 { name: '⏰ Status', value: 'Pending Response', inline: true }
             )
             .setColor(0xFFA500)
-            .setThumbnail('https://i.imgur.com/QJF3p7z.png')
+            .setImage('attachment://Cultivation_trading_scene_1cd20d58.png')
             .setFooter({ text: `${targetUser.username}, use !accept or !decline to respond` });
         
-        message.reply({ content: `${targetUser}`, embeds: [embed] });
+        message.reply({ 
+            content: `${targetUser}`, 
+            embeds: [embed],
+            files: ['./static/images/Cultivation_trading_scene_1cd20d58.png']
+        });
         
         // Auto-expire trade after 5 minutes
         setTimeout(() => {
@@ -1019,9 +1032,12 @@ async function handleAcceptCommand(message, db) {
                             .setTitle('✅ Trade Completed!')
                             .setDescription(`**${message.author.username}** received **${trade.item}** x${trade.quantity}`)
                             .setColor(0x00FF00)
-                            .setThumbnail('https://i.imgur.com/QJF3p7z.png');
+                            .setImage('attachment://Cultivation_trading_scene_1cd20d58.png');
                         
-                        message.reply({ embeds: [embed] });
+                        message.reply({ 
+                            embeds: [embed],
+                            files: ['./static/images/Cultivation_trading_scene_1cd20d58.png']
+                        });
                         
                         // Notify sender
                         try {
@@ -1064,9 +1080,12 @@ async function handleDeclineCommand(message) {
         .setTitle('❌ Trade Declined')
         .setDescription(`**${message.author.username}** declined the trade offer`)
         .setColor(0xFF0000)
-        .setThumbnail('https://i.imgur.com/QJF3p7z.png');
+        .setImage('attachment://Cultivation_trading_scene_1cd20d58.png');
     
-    message.reply({ embeds: [embed] });
+    message.reply({ 
+        embeds: [embed],
+        files: ['./static/images/Cultivation_trading_scene_1cd20d58.png']
+    });
     
     // Notify sender
     try {
