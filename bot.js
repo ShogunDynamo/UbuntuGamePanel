@@ -310,6 +310,24 @@ client.on('messageCreate', async message => {
             case 'shop':
                 await cultivation.handleShopCommand(message, args, db);
                 break;
+            case 'strongest':
+                await cultivation.handleStrongestCommand(message, db);
+                break;
+            case 'richest':
+                await cultivation.handleRichestCommand(message, db);
+                break;
+            case 'inventory':
+                await cultivation.handleInventoryCommand(message, db);
+                break;
+            case 'trade':
+                await cultivation.handleTradeCommand(message, args, db);
+                break;
+            case 'accept':
+                await cultivation.handleAcceptCommand(message, db);
+                break;
+            case 'decline':
+                await cultivation.handleDeclineCommand(message);
+                break;
             case 'lol':
                 await lolTracker.handleLolCommand(message, args, db);
                 break;
@@ -392,7 +410,7 @@ async function handleHelpCommand(message) {
             { name: '🛡️ Moderation', value: '`*kick @user reason`\n`*ban @user reason`\n`*mute @user duration`\n`*unmute @user`', inline: true },
             { name: '🎵 Music', value: '`*play <song>`\n`*skip`\n`*volume [0-100]`\n`*queue`\n`*nowplaying`\n`*loop`\n`*shuffle`\n`*remove <position>`\n`*disconnect`\n`*stop`', inline: true },
             { name: '📊 Polls', value: '`*poll "Question" "Option1" "Option2"`\n`*reactionrole <emoji> <@role>`', inline: true },
-            { name: '⚔️ Cultivation Game', value: '`*cultivate`\n`*breakthrough`\n`*profile`\n`*root`\n`*sect`\n`*shop`', inline: true },
+            { name: '⚔️ Cultivation Game', value: '`*cultivate`\n`*breakthrough`\n`*profile`\n`*root`\n`*sect`\n`*shop`\n`*strongest`\n`*richest`\n`*inventory`\n`*trade @user item qty`\n`*accept` / `*decline`', inline: true },
             { name: '🎮 League of Legends', value: '`*lol <summoner> <region>`\n`*rank [@user]`', inline: true },
             { name: '⚙️ Utility', value: '`*ping`\n`*help`', inline: true }
         )
