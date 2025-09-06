@@ -42,14 +42,54 @@ const APOTHEOSIS_REALMS = {
 
 // Weapon Tiers from Apotheosis
 const WEAPON_TIERS = {
-    'Huang': { name: 'Yellow Grade', color: 0xFFD700, power: 1, description: 'Basic mortal weapons' },
-    'Xuan': { name: 'Black Grade', color: 0x2F2F2F, power: 2, description: 'Mysterious grade weapons' },
-    'Ling': { name: 'Spirit Grade', color: 0x9932CC, power: 5, description: 'Soul infused weapons' },
-    'Xian': { name: 'Immortal Grade', color: 0x00CED1, power: 10, description: 'Heavenly tier weapons' },
-    'Sheng': { name: 'Saint Grade', color: 0xFFFFFF, power: 25, description: 'Holy relics of immense power' },
-    'Shen': { name: 'Divine Grade', color: 0xFF6347, power: 50, description: 'Divine artifacts' },
-    'Supreme': { name: 'Supreme Divine', color: 0xFF1493, power: 100, description: 'Ultimate divine weapons' },
-    'Primordial': { name: 'Primordial Chaos', color: 0x8A2BE2, power: 250, description: 'Weapons from primordial chaos' }
+    'Huang': { 
+        name: 'Yellow Grade', color: 0xFFD700, power: 1, 
+        description: 'Basic mortal weapons',
+        challenge: 'None - Starting weapon',
+        unlocked: true
+    },
+    'Xuan': { 
+        name: 'Black Grade', color: 0x2F2F2F, power: 2, 
+        description: 'Mysterious grade weapons',
+        challenge: 'Complete 10 successful missions',
+        requirement: { missions: 10 }
+    },
+    'Ling': { 
+        name: 'Spirit Grade', color: 0x9932CC, power: 5, 
+        description: 'Soul infused weapons',
+        challenge: 'Reach Spirit Core realm (Level 21)',
+        requirement: { level: 21 }
+    },
+    'Xian': { 
+        name: 'Immortal Grade', color: 0x00CED1, power: 10, 
+        description: 'Heavenly tier weapons',
+        challenge: 'Defeat the Heavenly Tribulation Trial',
+        requirement: { level: 41, trial: 'heavenly_tribulation' }
+    },
+    'Sheng': { 
+        name: 'Saint Grade', color: 0xFFFFFF, power: 25, 
+        description: 'Holy relics of immense power',
+        challenge: 'Complete the Sacred Temple Trial',
+        requirement: { level: 101, trial: 'sacred_temple', stones: 10000 }
+    },
+    'Shen': { 
+        name: 'Divine Grade', color: 0xFF6347, power: 50, 
+        description: 'Divine artifacts',
+        challenge: 'Survive the Divine Ascension Trial',
+        requirement: { level: 201, trial: 'divine_ascension', qi: 100000 }
+    },
+    'Supreme': { 
+        name: 'Supreme Divine', color: 0xFF1493, power: 100, 
+        description: 'Ultimate divine weapons',
+        challenge: 'Conquer the Chaos Void Trial',
+        requirement: { level: 501, trial: 'chaos_void', missions: 100 }
+    },
+    'Primordial': { 
+        name: 'Primordial Chaos', color: 0x8A2BE2, power: 250, 
+        description: 'Weapons from primordial chaos',
+        challenge: 'Master the Origin Trial - Ultimate Test',
+        requirement: { level: 1001, trial: 'origin_mastery', root_grade: 'Chaos' }
+    }
 };
 
 // Cultivation Styles
