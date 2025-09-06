@@ -1535,9 +1535,36 @@ async function handleMissionCommand(message, db) {
             return message.reply(`💀 This mission would bring your health below 5%! You need at least ${adjustedHealthCost + minHealth} health points for this mission.\nCurrent health: ${user.health_points}/${user.max_health} (Minimum: ${minHealth})`);
         }
         
-        // Execute mission
-        const newHealth = user.health_points - adjustedHealthCost;
-        const newMissions = user.missions_completed + 1;
+        // Mission success calculation based on danger level
+        const baseSuccessRate = 0.85; // 85% base success rate
+        const dangerPenalty = {
+            'Safe': 0.1,      // 95% success rate
+            'Moderate': 0.0,  // 85% success rate  
+            'Dangerous': -0.15, // 70% success rate
+            'Extreme': -0.3,   // 55% success rate
+            'Legendary': -0.45  // 40% success rate
+        };
+        
+        const successRate = baseSuccessRate + dangerPenalty[mission.danger];
+        const missionSuccess = Math.random() <= successRate;
+        
+        // Calculate health costs based on success/failure
+        let actualHealthCost;
+        let missionOutcome;
+        
+        if (missionSuccess) {
+            // Success: lose less health (70% of original cost)
+            actualHealthCost = Math.floor(adjustedHealthCost * 0.7);
+            missionOutcome = 'success';
+        } else {
+            // Failure: lose more health (130% of original cost)
+            actualHealthCost = Math.floor(adjustedHealthCost * 1.3);
+            missionOutcome = 'failure';
+        }
+        
+        // Execute mission with actual health cost
+        const newHealth = user.health_points - actualHealthCost;
+        const newMissions = missionSuccess ? user.missions_completed + 1 : user.missions_completed;
         
         // Check if user dies (health drops to 0 or below)
         const actualNewHealth = Math.max(0, newHealth);
@@ -1546,6 +1573,7 @@ async function handleMissionCommand(message, db) {
         if (actualNewHealth === 0) {
             // Set 4-hour death penalty
             deathPenalty = new Date(Date.now() + 4 * 60 * 60 * 1000).toISOString(); // 4 hours from now
+            missionOutcome = 'death';
         }
         
         let updateQuery, updateParams;
@@ -1558,8 +1586,8 @@ async function handleMissionCommand(message, db) {
             updateParams = [actualNewHealth, newMissions, new Date().toISOString(), userId];
         }
         
-        // Apply mission rewards (only if not dead)
-        if (!deathPenalty) {
+        // Apply mission rewards (only if successful and not dead)
+        if (!deathPenalty && missionSuccess) {
             if (mission.reward === 'Spiritual Stones') {
                 updateQuery = `UPDATE cultivation_users SET health_points = ?, missions_completed = ?, last_mission = ?, spiritual_stones = spiritual_stones + ? WHERE user_id = ?`;
                 updateParams = [actualNewHealth, newMissions, new Date().toISOString(), mission.amount, userId];
@@ -1584,17 +1612,17 @@ async function handleMissionCommand(message, db) {
                     .setDescription(`**${mission.name}** - You pushed too hard and perished!`)
                     .addFields(
                         { name: '⚠️ Danger Level', value: `${mission.dangerEmoji} ${mission.danger}`, inline: true },
-                        { name: '❤️ Health Lost', value: `${adjustedHealthCost} HP`, inline: true },
+                        { name: '❤️ Health Lost', value: `${actualHealthCost} HP`, inline: true },
                         { name: '💀 Status', value: 'Dead', inline: true },
                         { name: '⏰ Revival Time', value: '4 hours', inline: true },
-                        { name: '❌ Mission Outcome', value: 'Failed - No rewards received', inline: true },
-                        { name: '🎲 Risk Assessment', value: `${mission.dangerDescription} - too dangerous!`, inline: true },
+                        { name: '❌ Mission Outcome', value: 'Critical Failure - Death', inline: true },
+                        { name: '📉 Success Rate', value: `${Math.round(successRate * 100)}%`, inline: true },
                         { name: '🚫 Death Penalty', value: 'Cannot take missions, cultivate, or perform actions until revival', inline: false }
                     )
                     .setColor(0xFF0000)
                     .setImage('attachment://Cultivation_realm_landscape_742615ac.png')
-                    .setFooter({ text: 'Should have been more careful with dangerous missions!' });
-            } else {
+                    .setFooter({ text: 'The mission failure cost you everything!' });
+            } else if (missionSuccess) {
                 // Success message
                 embed = new EmbedBuilder()
                     .setTitle('🎯 Mission Completed!')
@@ -1602,14 +1630,31 @@ async function handleMissionCommand(message, db) {
                     .addFields(
                         { name: '⚠️ Danger Level', value: `${mission.dangerEmoji} ${mission.danger}`, inline: true },
                         { name: '💰 Reward', value: `${mission.amount} ${mission.reward}`, inline: true },
-                        { name: '❤️ Health Cost', value: `${adjustedHealthCost} HP`, inline: true },
+                        { name: '❤️ Health Cost', value: `${actualHealthCost} HP (-30% for success)`, inline: true },
                         { name: '📊 Missions Completed', value: newMissions.toString(), inline: true },
                         { name: '❤️ Current Health', value: `${actualNewHealth}/${user.max_health}`, inline: true },
-                        { name: '🎲 Mission Type', value: mission.dangerDescription, inline: true }
+                        { name: '📈 Success Rate', value: `${Math.round(successRate * 100)}%`, inline: true }
                     )
                     .setColor(actualNewHealth < user.max_health * 0.2 ? 0xFFD700 : 0x00FF00)
                     .setImage('attachment://Cultivation_realm_landscape_742615ac.png')
-                    .setFooter({ text: `Style Bonus: ${style.name} reduces health cost by ${Math.round((1 - 1/style.healthMultiplier) * 100)}%` });
+                    .setFooter({ text: `Excellent work! Reduced health cost due to success.` });
+            } else {
+                // Failure message (but not death)
+                embed = new EmbedBuilder()
+                    .setTitle('❌ Mission Failed!')
+                    .setDescription(`**${mission.name}** - Failed!`)
+                    .addFields(
+                        { name: '⚠️ Danger Level', value: `${mission.dangerEmoji} ${mission.danger}`, inline: true },
+                        { name: '💰 Reward', value: 'None (Failed)', inline: true },
+                        { name: '❤️ Health Cost', value: `${actualHealthCost} HP (+30% for failure)`, inline: true },
+                        { name: '📊 Missions Completed', value: newMissions.toString(), inline: true },
+                        { name: '❤️ Current Health', value: `${actualNewHealth}/${user.max_health}`, inline: true },
+                        { name: '📉 Success Rate', value: `${Math.round(successRate * 100)}%`, inline: true },
+                        { name: '💡 Lesson', value: 'Failure costs more health but teaches valuable lessons', inline: false }
+                    )
+                    .setColor(0xFF8C00)
+                    .setImage('attachment://Cultivation_realm_landscape_742615ac.png')
+                    .setFooter({ text: `Mission failed. Higher health cost due to complications.` });
             }
             
             message.reply({ 
