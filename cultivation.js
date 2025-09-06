@@ -1,27 +1,43 @@
 const { EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle } = require('discord.js');
 
-// Apotheosis Cultivation Realms (Authentic from manga)
+// Calculate qi requirement for level using exponential formula (similar to Black Desert Online)
+function calculateQiRequirement(level) {
+    if (level <= 10) return 100 + (level * 50);  // Early levels: 150-600
+    if (level <= 30) return Math.floor(500 + Math.pow(level - 10, 2.2) * 25);  // Mid levels: exponential growth
+    if (level <= 100) return Math.floor(Math.pow(level - 29, 2.8) * 100);  // High levels: steep exponential
+    if (level <= 500) return Math.floor(Math.pow(level - 99, 3.2) * 1000);  // Divine levels: extreme growth
+    return Math.floor(Math.pow(level - 499, 3.8) * 50000);  // Ultimate levels: astronomical requirements
+}
+
+// Calculate max qi capacity based on level
+function calculateMaxQi(level) {
+    const baseQi = 100;
+    const qiPerLevel = 50 + Math.floor(level / 10) * 25;  // Scaling qi capacity
+    return baseQi + (level * qiPerLevel);
+}
+
+// Apotheosis Cultivation Realms (Authentic from manga) with qi requirements
 const APOTHEOSIS_REALMS = {
-    1: { name: 'Innate Realm', maxLevel: 10, qiCost: 50, stoneReward: 1, healthBonus: 100, description: 'Gang Energy flows through meridians' },
-    11: { name: 'Spirit Illumination', maxLevel: 20, qiCost: 100, stoneReward: 2, healthBonus: 200, description: 'Control over genuine and gang energy' },
-    21: { name: 'Spirit Core', maxLevel: 30, qiCost: 200, stoneReward: 5, healthBonus: 400, description: 'Laws of the World up to 2nd layer' },
-    31: { name: 'Void Tribulation', maxLevel: 40, qiCost: 400, stoneReward: 10, healthBonus: 800, description: 'Laws up to 3rd layer, transcended being' },
-    41: { name: 'Life and Death', maxLevel: 50, qiCost: 800, stoneReward: 20, healthBonus: 1600, description: 'Understanding of life and death cycle' },
-    51: { name: 'Divine Sea', maxLevel: 60, qiCost: 1600, stoneReward: 50, healthBonus: 3200, description: 'Divine consciousness awakening' },
-    61: { name: 'Divine Extremity', maxLevel: 70, qiCost: 3200, stoneReward: 100, healthBonus: 6400, description: 'Peak of divine understanding' },
-    71: { name: 'Divine Transformation', maxLevel: 80, qiCost: 6400, stoneReward: 200, healthBonus: 12800, description: 'Body becomes divine vessel' },
-    81: { name: 'World Lord', maxLevel: 90, qiCost: 12800, stoneReward: 500, healthBonus: 25600, description: 'Ruler of worlds' },
-    91: { name: 'Heavenly Venerable', maxLevel: 100, qiCost: 25600, stoneReward: 1000, healthBonus: 51200, description: 'Venerated by the heavens' },
-    101: { name: 'True God', maxLevel: 150, qiCost: 51200, stoneReward: 2000, healthBonus: 102400, description: 'Ascended to true godhood' },
-    151: { name: 'Saint', maxLevel: 200, qiCost: 102400, stoneReward: 5000, healthBonus: 204800, description: 'Sacred being of immense power' },
-    201: { name: 'Paramita', maxLevel: 300, qiCost: 204800, stoneReward: 10000, healthBonus: 409600, description: 'Beyond mortal comprehension' },
-    301: { name: 'Immortal', maxLevel: 500, qiCost: 409600, stoneReward: 25000, healthBonus: 819200, description: 'Eternal existence achieved' },
-    501: { name: 'Origin', maxLevel: 750, qiCost: 819200, stoneReward: 50000, healthBonus: 1638400, description: 'Source of all creation' },
-    751: { name: 'Chaos Ancient God', maxLevel: 1000, qiCost: 1638400, stoneReward: 100000, healthBonus: 3276800, description: 'Ancient being from primordial chaos' },
-    1001: { name: 'Source', maxLevel: 1500, qiCost: 3276800, stoneReward: 250000, healthBonus: 6553600, description: 'The fundamental source' },
-    1501: { name: 'Ultimate Lord', maxLevel: 2000, qiCost: 6553600, stoneReward: 500000, healthBonus: 13107200, description: 'Ultimate sovereign' },
-    2001: { name: 'Absolute God', maxLevel: 3000, qiCost: 13107200, stoneReward: 1000000, healthBonus: 26214400, description: 'Absolute divine being' },
-    3001: { name: 'World Master', maxLevel: 9999, qiCost: 26214400, stoneReward: 2000000, healthBonus: 52428800, description: 'Master of all worlds and realities' }
+    1: { name: 'Innate Realm', maxLevel: 10, qiCost: calculateQiRequirement, stoneReward: 1, healthBonus: 100, description: 'Gang Energy flows through meridians' },
+    11: { name: 'Spirit Illumination', maxLevel: 20, qiCost: calculateQiRequirement, stoneReward: 2, healthBonus: 200, description: 'Control over genuine and gang energy' },
+    21: { name: 'Spirit Core', maxLevel: 30, qiCost: calculateQiRequirement, stoneReward: 5, healthBonus: 400, description: 'Laws of the World up to 2nd layer' },
+    31: { name: 'Void Tribulation', maxLevel: 40, qiCost: calculateQiRequirement, stoneReward: 10, healthBonus: 800, description: 'Laws up to 3rd layer, transcended being' },
+    41: { name: 'Life and Death', maxLevel: 50, qiCost: calculateQiRequirement, stoneReward: 20, healthBonus: 1600, description: 'Understanding of life and death cycle' },
+    51: { name: 'Divine Sea', maxLevel: 60, qiCost: calculateQiRequirement, stoneReward: 50, healthBonus: 3200, description: 'Divine consciousness awakening' },
+    61: { name: 'Divine Extremity', maxLevel: 70, qiCost: calculateQiRequirement, stoneReward: 100, healthBonus: 6400, description: 'Peak of divine understanding' },
+    71: { name: 'Divine Transformation', maxLevel: 80, qiCost: calculateQiRequirement, stoneReward: 200, healthBonus: 12800, description: 'Body becomes divine vessel' },
+    81: { name: 'World Lord', maxLevel: 90, qiCost: calculateQiRequirement, stoneReward: 500, healthBonus: 25600, description: 'Ruler of worlds' },
+    91: { name: 'Heavenly Venerable', maxLevel: 100, qiCost: calculateQiRequirement, stoneReward: 1000, healthBonus: 51200, description: 'Venerated by the heavens' },
+    101: { name: 'True God', maxLevel: 150, qiCost: calculateQiRequirement, stoneReward: 2000, healthBonus: 102400, description: 'Ascended to true godhood' },
+    151: { name: 'Saint', maxLevel: 200, qiCost: calculateQiRequirement, stoneReward: 5000, healthBonus: 204800, description: 'Sacred being of immense power' },
+    201: { name: 'Paramita', maxLevel: 300, qiCost: calculateQiRequirement, stoneReward: 10000, healthBonus: 409600, description: 'Beyond mortal comprehension' },
+    301: { name: 'Immortal', maxLevel: 500, qiCost: calculateQiRequirement, stoneReward: 25000, healthBonus: 819200, description: 'Eternal existence achieved' },
+    501: { name: 'Origin', maxLevel: 750, qiCost: calculateQiRequirement, stoneReward: 50000, healthBonus: 1638400, description: 'Source of all creation' },
+    751: { name: 'Chaos Ancient God', maxLevel: 1000, qiCost: calculateQiRequirement, stoneReward: 100000, healthBonus: 3276800, description: 'Ancient being from primordial chaos' },
+    1001: { name: 'Source', maxLevel: 1500, qiCost: calculateQiRequirement, stoneReward: 250000, healthBonus: 6553600, description: 'The fundamental source' },
+    1501: { name: 'Ultimate Lord', maxLevel: 2000, qiCost: calculateQiRequirement, stoneReward: 500000, healthBonus: 13107200, description: 'Ultimate sovereign' },
+    2001: { name: 'Absolute God', maxLevel: 3000, qiCost: calculateQiRequirement, stoneReward: 1000000, healthBonus: 26214400, description: 'Absolute divine being' },
+    3001: { name: 'World Master', maxLevel: 9999, qiCost: calculateQiRequirement, stoneReward: 2000000, healthBonus: 52428800, description: 'Master of all worlds and realities' }
 };
 
 // Weapon Tiers from Apotheosis
@@ -110,13 +126,20 @@ async function handleCultivateCommand(message, db) {
             return message.reply(`⏰ You must wait ${timeLeft} more minutes before cultivating again!`);
         }
         
-        if (user.qi_points < 20) {
-            return message.reply('💧 You need at least 20 Qi points to cultivate! Wait for natural regeneration.');
+        // Calculate required qi for breakthrough
+        const requiredQi = calculateQiRequirement(user.cultivation_level + 1);
+        const currentMaxQi = calculateMaxQi(user.cultivation_level);
+        
+        if (user.qi_points < Math.min(requiredQi * 0.1, 100)) {
+            return message.reply(`💧 You need at least ${Math.min(requiredQi * 0.1, 100)} Qi points to cultivate! Current: ${user.qi_points}/${currentMaxQi}`);
         }
         
         // Cultivation attempt with manhwa-style encounters
         const cultivationRoll = Math.random();
-        const qiUsed = Math.min(user.qi_points, 20 + Math.floor(user.cultivation_level / 10) * 5);
+        const qiUsed = Math.min(user.qi_points, Math.min(requiredQi * 0.1, 100));
+        
+        // Check if player has enough qi for breakthrough
+        const canBreakthrough = user.qi_points >= requiredQi;
         
         // Determine cultivation outcome
         let encounterType = 'normal';
@@ -142,38 +165,53 @@ async function handleCultivateCommand(message, db) {
 
         if (success) {
             let expGained = Math.floor(Math.random() * 10) + 5;
+            let qiGained = Math.floor(qiUsed * 0.5) + Math.floor(Math.random() * 20) + 10;  // Gain qi on success!
             let stonesGained = 0;
             let specialReward = null;
             let encounterMessage = '';
+            let levelUp = false;
+            
+            // Check for breakthrough if player has enough qi
+            if (canBreakthrough && Math.random() > 0.3) {  // 70% breakthrough chance if qi sufficient
+                expGained = user.cultivation_level + 1;
+                qiGained *= 2;  // Double qi gain on breakthrough
+                levelUp = true;
+                encounterMessage = '🌟 **BREAKTHROUGH ACHIEVED!** 🌟\n*Your cultivation base has advanced to the next level!*\n\n';
+            }
             
             // Apply encounter bonuses
             switch (encounterType) {
                 case 'divine_enlightenment':
                     expGained *= 10;
+                    qiGained *= 5;
                     stonesGained = 100;
                     specialReward = 'Divine comprehension flooded your mind!';
                     encounterMessage = '✨ **DIVINE ENLIGHTENMENT** ✨\n*The heavens themselves opened before you, revealing profound truths of the dao!*';
                     break;
                 case 'ancient_inheritance':
                     expGained *= 5;
+                    qiGained *= 3;
                     stonesGained = 50;
                     specialReward = 'You discovered an ancient cultivation technique!';
                     encounterMessage = '🏛️ **ANCIENT INHERITANCE** 🏛️\n*You stumbled upon the tomb of an ancient cultivator and inherited their legacy!*';
                     break;
                 case 'spiritual_encounter':
                     expGained *= 3;
+                    qiGained *= 2;
                     stonesGained = 25;
                     specialReward = 'A spiritual beast shared its wisdom!';
                     encounterMessage = '🦋 **SPIRITUAL ENCOUNTER** 🦋\n*A mysterious spiritual creature appeared and granted you its blessing!*';
                     break;
                 case 'fortunate_insight':
                     expGained *= 2;
+                    qiGained = Math.floor(qiGained * 1.5);
                     stonesGained = 10;
                     specialReward = 'You gained sudden insight into cultivation!';
                     encounterMessage = '💡 **FORTUNATE INSIGHT** 💡\n*A flash of inspiration illuminated your path forward!*';
                     break;
                 case 'qi_surge':
                     expGained = Math.floor(expGained * 1.5);
+                    qiGained *= 3;  // Triple qi gain!
                     stonesGained = 5;
                     specialReward = 'Your qi surged with unusual power!';
                     encounterMessage = '⚡ **QI SURGE** ⚡\n*Your cultivation session was blessed with abundant spiritual energy!*';
@@ -183,16 +221,35 @@ async function handleCultivateCommand(message, db) {
                     const stoneChance = Math.random();
                     if (stoneChance < 0.1) stonesGained = 3;
                     else if (stoneChance < 0.3) stonesGained = 1;
-                    encounterMessage = '*You steadily absorb spiritual energy from the surrounding heaven and earth...*';
+                    if (!levelUp) encounterMessage = '*You steadily absorb spiritual energy from the surrounding heaven and earth...*';
                     break;
             }
             
-            db.run(`UPDATE cultivation_users 
-                    SET qi_points = qi_points - ?, 
-                        spiritual_stones = spiritual_stones + ?,
-                        last_cultivation = CURRENT_TIMESTAMP
-                    WHERE user_id = ?`, 
-                   [qiUsed, stonesGained, userId]);
+            // Calculate new level and qi capacity
+            const newLevel = levelUp ? user.cultivation_level + 1 : user.cultivation_level;
+            const newMaxQi = calculateMaxQi(newLevel);
+            const finalQi = Math.min(user.qi_points - qiUsed + qiGained, newMaxQi);
+            
+            if (levelUp) {
+                // Level up - also increase max health
+                const newMaxHealth = user.max_health + currentRealm.healthBonus;
+                db.run(`UPDATE cultivation_users 
+                        SET cultivation_level = ?,
+                            qi_points = ?, 
+                            max_health = ?,
+                            health_points = ?,
+                            spiritual_stones = spiritual_stones + ?,
+                            last_cultivation = CURRENT_TIMESTAMP
+                        WHERE user_id = ?`, 
+                       [newLevel, finalQi, newMaxHealth, newMaxHealth, stonesGained, userId]);
+            } else {
+                db.run(`UPDATE cultivation_users 
+                        SET qi_points = ?, 
+                            spiritual_stones = spiritual_stones + ?,
+                            last_cultivation = CURRENT_TIMESTAMP
+                        WHERE user_id = ?`, 
+                       [finalQi, stonesGained, userId]);
+            }
             
             let embedColor = encounterType === 'divine_enlightenment' ? '#ffd700' : 
                            encounterType === 'ancient_inheritance' ? '#9370db' :
@@ -207,10 +264,12 @@ async function handleCultivateCommand(message, db) {
                 .setColor(embedColor)
                 .setDescription(encounterMessage)
                 .addFields(
-                    { name: '💫 Experience Gained', value: `+${expGained} EXP`, inline: true },
-                    { name: '💧 Qi Consumed', value: `-${qiUsed} points`, inline: true },
+                    { name: '🔥 Level', value: levelUp ? `${user.cultivation_level} → ${newLevel}` : `${user.cultivation_level}`, inline: true },
+                    { name: '💧 Qi Change', value: `${user.qi_points} → ${finalQi} (+${qiGained - qiUsed})`, inline: true },
                     { name: '💎 Spiritual Stones', value: `+${stonesGained}`, inline: true },
-                    { name: '🏮 Current Realm', value: `${currentRealm.name} (Level ${user.cultivation_level})`, inline: false }
+                    { name: '🏮 Current Realm', value: `${currentRealm.name}`, inline: true },
+                    { name: '💪 Max Qi Capacity', value: `${newMaxQi} points`, inline: true },
+                    { name: '🎯 Next Level Requirement', value: `${calculateQiRequirement(newLevel + 1)} qi`, inline: true }
                 );
                 
             if (specialReward) {
