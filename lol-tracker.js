@@ -96,8 +96,8 @@ async function lookupSummoner(message, summonerName, region, db) {
         };
         
         const opggRegion = opggRegionMap[region] || region;
-        // Convert # to - and remove spaces for OP.GG URL format
-        const formattedSummonerName = summonerName.replace(/#/g, '-').replace(/\s+/g, '');
+        // Convert # to -, _ to spaces, and remove extra spaces for OP.GG URL format
+        const formattedSummonerName = summonerName.replace(/#/g, '-').replace(/_/g, ' ').replace(/\s+/g, '');
         const opggUrl = `https://www.op.gg/summoners/${opggRegion}/${encodeURIComponent(formattedSummonerName)}`;
         
         console.log(`Fetching OP.GG data from: ${opggUrl}`);
