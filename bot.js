@@ -59,7 +59,8 @@ db.serialize(() => {
         body_cultivation INTEGER DEFAULT 0,
         mind_cultivation INTEGER DEFAULT 0,
         qi_cultivation INTEGER DEFAULT 0,
-        sword_cultivation INTEGER DEFAULT 0
+        sword_cultivation INTEGER DEFAULT 0,
+        unlocked_weapons TEXT DEFAULT '["Huang"]'
     )`);
 
     // League of Legends tracking
@@ -359,6 +360,9 @@ client.on('messageCreate', async message => {
                 break;
             case 'upgrade-root':
                 await cultivation.handleUpgradeRootCommand(message, args, db);
+                break;
+            case 'weapon-trial':
+                await cultivation.handleWeaponTrialCommand(message, args, db);
                 break;
             case 'lol':
                 await lolTracker.handleLolCommand(message, args, db);

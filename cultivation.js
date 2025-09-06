@@ -1444,8 +1444,8 @@ async function handleWeaponCommand(message, args, db) {
     const userId = message.author.id;
     
     if (args.length === 0) {
-        // Show current weapon and available tiers
-        db.get(`SELECT weapon_tier, weapon_name FROM cultivation_users WHERE user_id = ?`, [userId], (err, user) => {
+        // Show current weapon and available tiers with challenge requirements
+        db.get(`SELECT weapon_tier, weapon_name, cultivation_level, missions_completed, spiritual_stones, qi_points, root_grade FROM cultivation_users WHERE user_id = ?`, [userId], (err, user) => {
             if (err) {
                 console.error('Database error:', err);
                 return message.reply('❌ Database error occurred!');
@@ -1453,19 +1453,70 @@ async function handleWeaponCommand(message, args, db) {
             
             const currentTier = user ? user.weapon_tier : 'Huang';
             const currentName = user ? user.weapon_name : 'Basic Sword';
+            const userLevel = user ? user.cultivation_level : 1;
+            const userMissions = user ? user.missions_completed : 0;
+            const userStones = user ? user.spiritual_stones : 0;
+            const userQi = user ? user.qi_points : 100;
+            const userRootGrade = user ? user.root_grade : 'Mortal';
             
-            let description = `**Current Weapon:** ${currentName} (${WEAPON_TIERS[currentTier].name})\n\n**Available Weapon Tiers:**\n\n`;
+            let description = `**Current Weapon:** ${currentName} (${WEAPON_TIERS[currentTier].name})\n\n**Weapon Trials & Requirements:**\n\n`;
             
             for (const [tier, info] of Object.entries(WEAPON_TIERS)) {
-                description += `**${info.name}** - ${info.description} (Power: ${info.power}x)\n`;
+                let status = '🔓'; // Unlocked
+                let challengeText = '';
+                
+                if (tier === 'Huang' || info.unlocked) {
+                    status = '✅'; // Available
+                } else if (info.requirement) {
+                    const req = info.requirement;
+                    let canUnlock = true;
+                    let missingReqs = [];
+                    
+                    if (req.level && userLevel < req.level) {
+                        canUnlock = false;
+                        missingReqs.push(`Level ${req.level}`);
+                    }
+                    if (req.missions && userMissions < req.missions) {
+                        canUnlock = false;
+                        missingReqs.push(`${req.missions} missions`);
+                    }
+                    if (req.stones && userStones < req.stones) {
+                        canUnlock = false;
+                        missingReqs.push(`${req.stones} stones`);
+                    }
+                    if (req.qi && userQi < req.qi) {
+                        canUnlock = false;
+                        missingReqs.push(`${req.qi} qi`);
+                    }
+                    if (req.root_grade && userRootGrade !== req.root_grade) {
+                        canUnlock = false;
+                        missingReqs.push(`${req.root_grade} root grade`);
+                    }
+                    
+                    if (canUnlock) {
+                        status = '🔥'; // Ready for trial
+                        challengeText = ` - **Ready for Trial!**`;
+                    } else {
+                        status = '🔒'; // Locked
+                        challengeText = ` - Missing: ${missingReqs.join(', ')}`;
+                    }
+                }
+                
+                description += `${status} **${info.name}** (${info.power}x power)\n`;
+                description += `*${info.challenge}*${challengeText}\n\n`;
             }
             
             const embed = new EmbedBuilder()
-                .setTitle('⚔️ Weapon System')
+                .setTitle('⚔️ Weapon Trials System')
                 .setDescription(description)
                 .setColor(WEAPON_TIERS[currentTier].color)
+                .addFields(
+                    { name: '🔥 Ready for Trial', value: 'Use `*weapon-trial [tier]` to attempt', inline: true },
+                    { name: '🔒 Locked', value: 'Complete requirements first', inline: true },
+                    { name: '✅ Unlocked', value: 'Use `*weapon [tier] [name]` to equip', inline: true }
+                )
                 .setImage('attachment://Cultivation_artifacts_treasure_7d36164a.png')
-                .setFooter({ text: 'Use !weapon [tier] [name] to set a new weapon' });
+                .setFooter({ text: 'Weapons must be earned through trials and challenges!' });
             
             message.reply({ 
                 embeds: [embed],
@@ -1476,7 +1527,7 @@ async function handleWeaponCommand(message, args, db) {
     }
     
     if (args.length < 2) {
-        return message.reply('❌ Usage: `!weapon [tier] [weapon name]`\nExample: `!weapon Xuan Shadow Blade`');
+        return message.reply('❌ Usage: `*weapon [tier] [weapon name]`\nExample: `*weapon Xuan Shadow Blade`\nNote: Weapons must be unlocked through trials first!');
     }
     
     const tierInput = args[0].charAt(0).toUpperCase() + args[0].slice(1).toLowerCase();
@@ -1495,29 +1546,200 @@ async function handleWeaponCommand(message, args, db) {
         return message.reply('❌ Invalid weapon tier! Available tiers: Huang, Xuan, Ling, Xian, Sheng, Shen, Supreme, Primordial');
     }
     
-    db.run(`UPDATE cultivation_users SET weapon_tier = ?, weapon_name = ? WHERE user_id = ?`, 
-        [tier, weaponName, userId], function(err) {
+    // Check if user has unlocked this weapon tier
+    db.get(`SELECT unlocked_weapons, cultivation_level, missions_completed, spiritual_stones, qi_points, root_grade FROM cultivation_users WHERE user_id = ?`, [userId], (err, user) => {
         if (err) {
             console.error('Database error:', err);
-            return message.reply('❌ Failed to update weapon!');
+            return message.reply('❌ Database error occurred!');
         }
         
-        const weaponInfo = WEAPON_TIERS[tier];
-        const embed = new EmbedBuilder()
-            .setTitle('⚔️ Weapon Acquired!')
-            .setDescription(`You have obtained **${weaponName}**!`)
-            .addFields(
-                { name: '🏆 Tier', value: weaponInfo.name, inline: true },
-                { name: '⚡ Power', value: `${weaponInfo.power}x`, inline: true },
-                { name: '📜 Description', value: weaponInfo.description, inline: false }
-            )
-            .setColor(weaponInfo.color)
-            .setImage('attachment://Cultivation_artifacts_treasure_7d36164a.png');
+        if (!user) {
+            return message.reply('❌ You must start cultivating first! Use `*cultivate`');
+        }
         
-        message.reply({ 
-            embeds: [embed],
-            files: ['./static/images/Cultivation_artifacts_treasure_7d36164a.png']
+        // Parse unlocked weapons (stored as JSON)
+        let unlockedWeapons = [];
+        try {
+            unlockedWeapons = JSON.parse(user.unlocked_weapons || '["Huang"]'); // Huang is unlocked by default
+        } catch (e) {
+            unlockedWeapons = ['Huang'];
+        }
+        
+        // Check if weapon tier is unlocked
+        if (!unlockedWeapons.includes(tier)) {
+            return message.reply(`🔒 **${WEAPON_TIERS[tier].name}** weapons are locked!\n\n**Challenge Required:** ${WEAPON_TIERS[tier].challenge}\n\nUse \`*weapon-trial ${tier}\` to attempt the trial and unlock this weapon tier.`);
+        }
+        
+        // Weapon is unlocked, allow equipping
+        db.run(`UPDATE cultivation_users SET weapon_tier = ?, weapon_name = ? WHERE user_id = ?`, 
+            [tier, weaponName, userId], function(err) {
+            if (err) {
+                console.error('Database error:', err);
+                return message.reply('❌ Failed to update weapon!');
+            }
+        
+        const weaponInfo = WEAPON_TIERS[tier];
+            const embed = new EmbedBuilder()
+                .setTitle('⚔️ Weapon Acquired!')
+                .setDescription(`You have equipped **${weaponName}**!`)
+                .addFields(
+                    { name: '🗡️ Weapon', value: weaponName, inline: true },
+                    { name: '⭐ Tier', value: weaponInfo.name, inline: true },
+                    { name: '💪 Power', value: `${weaponInfo.power}x`, inline: true }
+                )
+                .setColor(weaponInfo.color)
+                .setImage('attachment://Cultivation_artifacts_treasure_7d36164a.png');
+            
+            message.reply({ 
+                embeds: [embed],
+                files: ['./static/images/Cultivation_artifacts_treasure_7d36164a.png']
+            });
         });
+    });
+}
+
+// Weapon Trial System
+async function handleWeaponTrialCommand(message, args, db) {
+    const userId = message.author.id;
+    
+    if (args.length === 0) {
+        return message.reply('❌ Usage: `*weapon-trial [tier]`\nExample: `*weapon-trial Xuan`\nAttempt a trial to unlock higher tier weapons!');
+    }
+    
+    const tierInput = args[0].charAt(0).toUpperCase() + args[0].slice(1).toLowerCase();
+    
+    // Handle alternative tier names
+    let tier = tierInput;
+    if (tierInput === 'Yellow') tier = 'Huang';
+    if (tierInput === 'Black') tier = 'Xuan';
+    if (tierInput === 'Spirit') tier = 'Ling';
+    if (tierInput === 'Immortal') tier = 'Xian';
+    if (tierInput === 'Saint') tier = 'Sheng';
+    if (tierInput === 'Divine') tier = 'Shen';
+    
+    if (!WEAPON_TIERS[tier] || tier === 'Huang') {
+        return message.reply('❌ Invalid weapon tier! Available trials: Xuan, Ling, Xian, Sheng, Shen, Supreme, Primordial');
+    }
+    
+    const weaponInfo = WEAPON_TIERS[tier];
+    
+    db.get(`SELECT * FROM cultivation_users WHERE user_id = ?`, [userId], (err, user) => {
+        if (err) {
+            console.error('Database error:', err);
+            return message.reply('❌ Database error occurred!');
+        }
+        
+        if (!user) {
+            return message.reply('❌ You must start cultivating first! Use `*cultivate`');
+        }
+        
+        // Parse unlocked weapons
+        let unlockedWeapons = [];
+        try {
+            unlockedWeapons = JSON.parse(user.unlocked_weapons || '["Huang"]');
+        } catch (e) {
+            unlockedWeapons = ['Huang'];
+        }
+        
+        // Check if already unlocked
+        if (unlockedWeapons.includes(tier)) {
+            return message.reply(`✅ **${weaponInfo.name}** weapons are already unlocked!\nUse \`*weapon ${tier} [name]\` to equip one.`);
+        }
+        
+        // Check requirements
+        const req = weaponInfo.requirement;
+        let canAttempt = true;
+        let missingReqs = [];
+        
+        if (req.level && user.cultivation_level < req.level) {
+            canAttempt = false;
+            missingReqs.push(`Level ${req.level}`);
+        }
+        if (req.missions && user.missions_completed < req.missions) {
+            canAttempt = false;
+            missingReqs.push(`${req.missions} missions completed`);
+        }
+        if (req.stones && user.spiritual_stones < req.stones) {
+            canAttempt = false;
+            missingReqs.push(`${req.stones} spiritual stones`);
+        }
+        if (req.qi && user.qi_points < req.qi) {
+            canAttempt = false;
+            missingReqs.push(`${req.qi} qi points`);
+        }
+        if (req.root_grade && user.root_grade !== req.root_grade) {
+            canAttempt = false;
+            missingReqs.push(`${req.root_grade} grade spiritual root`);
+        }
+        
+        if (!canAttempt) {
+            return message.reply(`🔒 **${weaponInfo.name} Trial** - Requirements not met!\n\n**Missing:** ${missingReqs.join(', ')}\n\n**Challenge:** ${weaponInfo.challenge}`);
+        }
+        
+        // Attempt the trial!
+        const trialSuccess = Math.random() > 0.3; // 70% success rate base
+        
+        if (trialSuccess) {
+            // Add weapon tier to unlocked list
+            unlockedWeapons.push(tier);
+            
+            // Consume resources if required
+            let consumedStones = 0;
+            let consumedQi = 0;
+            
+            if (req.stones) {
+                consumedStones = req.stones;
+            }
+            if (req.qi) {
+                consumedQi = req.qi;
+            }
+            
+            db.run(`UPDATE cultivation_users SET 
+                    unlocked_weapons = ?,
+                    spiritual_stones = spiritual_stones - ?,
+                    qi_points = qi_points - ?
+                    WHERE user_id = ?`,
+                   [JSON.stringify(unlockedWeapons), consumedStones, consumedQi, userId], (updateErr) => {
+                if (updateErr) {
+                    console.error('Database error:', updateErr);
+                    return message.reply('❌ Failed to update trial results!');
+                }
+                
+                const embed = new EmbedBuilder()
+                    .setTitle('🏆 Trial Successful!')
+                    .setDescription(`**${weaponInfo.challenge}** - COMPLETED!`)
+                    .addFields(
+                        { name: '⚔️ Unlocked', value: `${weaponInfo.name} Weapons`, inline: true },
+                        { name: '💪 Power', value: `${weaponInfo.power}x multiplier`, inline: true },
+                        { name: '💎 Cost', value: consumedStones > 0 ? `${consumedStones} stones` : 'None', inline: true },
+                        { name: '🎯 Next Step', value: `Use \`*weapon ${tier} [name]\` to equip!`, inline: false }
+                    )
+                    .setColor(weaponInfo.color)
+                    .setImage('attachment://Cultivation_artifacts_treasure_7d36164a.png');
+                
+                message.reply({ 
+                    embeds: [embed],
+                    files: ['./static/images/Cultivation_artifacts_treasure_7d36164a.png']
+                });
+            });
+        } else {
+            // Trial failed
+            const embed = new EmbedBuilder()
+                .setTitle('💥 Trial Failed!')
+                .setDescription(`**${weaponInfo.challenge}** - You were not worthy...`)
+                .addFields(
+                    { name: '🔥 Trial', value: `${weaponInfo.name} Weapon Trial`, inline: true },
+                    { name: '📉 Result', value: 'Failed - Try again!', inline: true },
+                    { name: '💡 Advice', value: 'Train harder and attempt the trial again!', inline: false }
+                )
+                .setColor(0xFF4444)
+                .setImage('attachment://Cultivation_artifacts_treasure_7d36164a.png');
+            
+            message.reply({ 
+                embeds: [embed],
+                files: ['./static/images/Cultivation_artifacts_treasure_7d36164a.png']
+            });
+        }
     });
 }
 
@@ -2040,6 +2262,7 @@ module.exports = {
     handleDeclineCommand,
     handleStyleCommand,
     handleWeaponCommand,
+    handleWeaponTrialCommand,
     handleMissionCommand,
     handleHealthCommand,
     handleRootPotionsCommand,
