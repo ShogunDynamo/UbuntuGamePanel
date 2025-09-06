@@ -69,6 +69,18 @@ db.serialize(() => {
             console.log('Column death_penalty_until already exists or other error:', err.message);
         }
     });
+    
+    db.run(`ALTER TABLE cultivation_users ADD COLUMN last_health_regen DATETIME DEFAULT CURRENT_TIMESTAMP`, (err) => {
+        if (err && !err.message.includes('duplicate column')) {
+            console.log('Column last_health_regen already exists or other error:', err.message);
+        }
+    });
+    
+    db.run(`ALTER TABLE cultivation_users ADD COLUMN unlocked_weapons TEXT DEFAULT '["Huang"]'`, (err) => {
+        if (err && !err.message.includes('duplicate column')) {
+            console.log('Column unlocked_weapons already exists or other error:', err.message);
+        }
+    });
 
     // League of Legends tracking
     db.run(`CREATE TABLE IF NOT EXISTS lol_users (
