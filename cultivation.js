@@ -2089,12 +2089,20 @@ async function handleMissionCommand(message, db) {
                 mission.amount = expReward; // Update display amount
                 mission.reward = 'Qi Points (Experience)';
             } else if (mission.reward === 'Rare Pills' || mission.reward === 'Weapon Materials' || mission.reward === 'Random Materials') {
-                // Convert special rewards to spiritual stones (valuable materials)
-                const materialValue = mission.amount * Math.floor(currentRealm.stoneReward * 0.75); // 75% of realm stone reward per material
-                updateQuery = `UPDATE cultivation_users SET health_points = ?, missions_completed = ?, last_mission = ?, spiritual_stones = spiritual_stones + ? WHERE user_id = ?`;
-                updateParams = [actualNewHealth, newMissions, new Date().toISOString(), materialValue, userId];
-                mission.amount = materialValue;
-                mission.reward = `Spiritual Stones (${mission.reward.replace(' Materials', '').replace('Rare ', '').replace('Random ', '')})`;
+                // Add actual items to inventory
+                let inventory = {};
+                try {
+                    inventory = JSON.parse(user.inventory || '{}');
+                } catch (error) {
+                    inventory = {};
+                }
+                
+                // Add items to inventory
+                const itemName = mission.reward;
+                inventory[itemName] = (inventory[itemName] || 0) + mission.amount;
+                
+                updateQuery = `UPDATE cultivation_users SET health_points = ?, missions_completed = ?, last_mission = ?, inventory = ? WHERE user_id = ?`;
+                updateParams = [actualNewHealth, newMissions, new Date().toISOString(), JSON.stringify(inventory), userId];
             }
         }
         
