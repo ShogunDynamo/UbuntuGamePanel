@@ -1447,7 +1447,7 @@ async function handleMissionCommand(message, db) {
         
         const now = Date.now();
         const lastMission = user.last_mission ? new Date(user.last_mission).getTime() : 0;
-        const cooldown = 3600000; // 1 hour
+        const cooldown = 300000; // 5 minutes
         
         if (lastMission && (now - lastMission) < cooldown) {
             const timeLeft = Math.ceil((cooldown - (now - lastMission)) / 60000);
