@@ -1820,8 +1820,21 @@ function regenerateHealth(user) {
     const minutesPassed = Math.floor((now - lastRegen) / 60000); // Minutes since last regen
     
     if (minutesPassed > 0 && user.health_points < user.max_health) {
-        // Regenerate 1% per minute
-        const regenAmount = Math.floor(user.max_health * 0.01) * minutesPassed;
+        // Base regeneration rate: 1% per minute
+        let regenRate = 0.01;
+        
+        // Strength (Body) cultivators regenerate 50% faster
+        const style = CULTIVATION_STYLES[user.cultivation_style || 'Qi'];
+        if (user.cultivation_style === 'Body') {
+            regenRate *= 1.5; // 1.5% per minute for Body cultivators
+        }
+        
+        // Higher realms regenerate faster based on cultivation level
+        const currentRealm = getCurrentRealm(user.cultivation_level);
+        const realmBonus = 1 + (Math.floor(user.cultivation_level / 20) * 0.1); // +10% every 20 levels
+        regenRate *= realmBonus;
+        
+        const regenAmount = Math.floor(user.max_health * regenRate) * minutesPassed;
         user.health_points = Math.min(user.max_health, user.health_points + regenAmount);
         user.last_health_regen = new Date().toISOString();
     }
@@ -2142,6 +2155,15 @@ async function handleHealthCommand(message, db) {
         
         const healthPercent = Math.round((user.health_points / user.max_health) * 100);
         const style = CULTIVATION_STYLES[user.cultivation_style];
+        const currentRealm = getCurrentRealm(user.cultivation_level);
+        
+        // Calculate regeneration rate for display
+        let baseRegenRate = 1.0; // 1% per minute base
+        if (user.cultivation_style === 'Body') {
+            baseRegenRate *= 1.5; // Body cultivators regenerate 50% faster
+        }
+        const realmBonus = 1 + (Math.floor(user.cultivation_level / 20) * 0.1);
+        const totalRegenRate = baseRegenRate * realmBonus;
         
         let healthBar = '';
         const barLength = 20;
@@ -2160,8 +2182,10 @@ async function handleHealthCommand(message, db) {
             .setDescription(`**${style.name}** provides +${Math.round((style.healthMultiplier - 1) * 100)}% health bonus`)
             .addFields(
                 { name: '💖 Current Health', value: `${user.health_points}/${user.max_health} (${healthPercent}%)`, inline: true },
+                { name: '⚡ Regen Rate', value: `${totalRegenRate.toFixed(1)}% per minute (${Math.floor(user.max_health * totalRegenRate / 100)} HP/min)`, inline: true },
+                { name: '🔄 Status', value: originalHealth !== user.health_points ? `+${user.health_points - originalHealth} HP restored!` : user.health_points < user.max_health ? 'Regenerating...' : 'Full Health', inline: true },
                 { name: '📊 Health Bar', value: `\`${healthBar}\``, inline: false },
-                { name: '💡 Recovery Tips', value: `• Health regenerates 1% per minute (${Math.floor(user.max_health * 0.01)} HP/min)\n• Use healing pills from the shop\n• Body cultivation style provides maximum health\n• Avoid missions when below 20% health`, inline: false }
+                { name: '💡 Recovery Bonuses', value: `${user.cultivation_style === 'Body' ? '🥊 Body Style: +50% regeneration\n' : ''}${realmBonus > 1 ? `🏮 Realm Bonus: +${Math.round((realmBonus - 1) * 100)}% regeneration\n` : ''}💊 Use healing pills for instant recovery\n⚠️ Avoid missions when below 20% health`, inline: false }
             )
             .setColor(healthPercent > 70 ? 0x00FF00 : healthPercent > 30 ? 0xFFD700 : 0xFF0000)
             .setImage('attachment://Meditating_cultivation_character_64235464.png');
