@@ -45,6 +45,8 @@ db.serialize(() => {
         weapon_name TEXT DEFAULT 'Basic Sword',
         last_cultivation DATETIME,
         last_mission DATETIME,
+        death_penalty_until DATETIME,
+        last_health_regen DATETIME DEFAULT CURRENT_TIMESTAMP,
         breakthrough_attempts INTEGER DEFAULT 0,
         sect TEXT DEFAULT 'None',
         spiritual_root TEXT DEFAULT 'None',

@@ -1382,6 +1382,37 @@ async function handleWeaponCommand(message, args, db) {
     });
 }
 
+// Health Regeneration Function
+function regenerateHealth(user) {
+    if (!user.last_health_regen) {
+        user.last_health_regen = new Date().toISOString();
+        return user;
+    }
+    
+    const now = Date.now();
+    const lastRegen = new Date(user.last_health_regen).getTime();
+    const minutesPassed = Math.floor((now - lastRegen) / 60000); // Minutes since last regen
+    
+    if (minutesPassed > 0 && user.health_points < user.max_health) {
+        // Regenerate 1% per minute
+        const regenAmount = Math.floor(user.max_health * 0.01) * minutesPassed;
+        user.health_points = Math.min(user.max_health, user.health_points + regenAmount);
+        user.last_health_regen = new Date().toISOString();
+    }
+    
+    return user;
+}
+
+// Check Death Penalty
+function checkDeathPenalty(user) {
+    if (!user.death_penalty_until) return false;
+    
+    const now = Date.now();
+    const penaltyEnd = new Date(user.death_penalty_until).getTime();
+    
+    return now < penaltyEnd;
+}
+
 // Mission System
 async function handleMissionCommand(message, db) {
     const userId = message.author.id;
@@ -1394,6 +1425,24 @@ async function handleMissionCommand(message, db) {
         
         if (!user) {
             return message.reply('🌱 You need to start cultivating first! Use `!cultivate` to begin your journey.');
+        }
+        
+        // Check death penalty
+        if (checkDeathPenalty(user)) {
+            const penaltyEnd = new Date(user.death_penalty_until);
+            const timeLeft = Math.ceil((penaltyEnd.getTime() - Date.now()) / 60000); // Minutes left
+            const hoursLeft = Math.floor(timeLeft / 60);
+            const minutesLeft = timeLeft % 60;
+            return message.reply(`💀 You are still dead! Revival in ${hoursLeft}h ${minutesLeft}m. You cannot take missions until you revive.`);
+        }
+        
+        // Regenerate health
+        user = regenerateHealth(user);
+        
+        // Update health in database if it changed
+        if (user.health_points !== parseInt(user.health_points)) {
+            db.run(`UPDATE cultivation_users SET health_points = ?, last_health_regen = ? WHERE user_id = ?`, 
+                [user.health_points, user.last_health_regen, userId]);
         }
         
         const now = Date.now();
@@ -1420,24 +1469,46 @@ async function handleMissionCommand(message, db) {
         const mission = missionTypes[Math.floor(Math.random() * missionTypes.length)];
         const adjustedHealthCost = Math.floor(mission.healthCost / style.healthMultiplier);
         
-        if (user.health_points < adjustedHealthCost) {
-            return message.reply(`❤️ You need at least ${adjustedHealthCost} health points for this mission! Current health: ${user.health_points}/${user.max_health}`);
+        // Check if user has enough health (minimum 5% of max health)
+        const minHealth = Math.floor(user.max_health * 0.05);
+        const healthAfterMission = user.health_points - adjustedHealthCost;
+        
+        if (healthAfterMission < minHealth) {
+            return message.reply(`💀 This mission would bring your health below 5%! You need at least ${adjustedHealthCost + minHealth} health points for this mission.\nCurrent health: ${user.health_points}/${user.max_health} (Minimum: ${minHealth})`);
         }
         
         // Execute mission
         const newHealth = user.health_points - adjustedHealthCost;
         const newMissions = user.missions_completed + 1;
         
-        let updateQuery = `UPDATE cultivation_users SET health_points = ?, missions_completed = ?, last_mission = ? WHERE user_id = ?`;
-        let updateParams = [newHealth, newMissions, new Date().toISOString(), userId];
+        // Check if user dies (health drops to 0 or below)
+        const actualNewHealth = Math.max(0, newHealth);
+        let deathPenalty = null;
         
-        // Apply mission rewards
-        if (mission.reward === 'Spiritual Stones') {
-            updateQuery = `UPDATE cultivation_users SET health_points = ?, missions_completed = ?, last_mission = ?, spiritual_stones = spiritual_stones + ? WHERE user_id = ?`;
-            updateParams = [newHealth, newMissions, new Date().toISOString(), mission.amount, userId];
-        } else if (mission.reward === 'Qi Points') {
-            updateQuery = `UPDATE cultivation_users SET health_points = ?, missions_completed = ?, last_mission = ?, qi_points = qi_points + ? WHERE user_id = ?`;
-            updateParams = [newHealth, newMissions, new Date().toISOString(), mission.amount, userId];
+        if (actualNewHealth === 0) {
+            // Set 4-hour death penalty
+            deathPenalty = new Date(Date.now() + 4 * 60 * 60 * 1000).toISOString(); // 4 hours from now
+        }
+        
+        let updateQuery, updateParams;
+        
+        if (deathPenalty) {
+            updateQuery = `UPDATE cultivation_users SET health_points = ?, missions_completed = ?, last_mission = ?, death_penalty_until = ? WHERE user_id = ?`;
+            updateParams = [actualNewHealth, newMissions, new Date().toISOString(), deathPenalty, userId];
+        } else {
+            updateQuery = `UPDATE cultivation_users SET health_points = ?, missions_completed = ?, last_mission = ? WHERE user_id = ?`;
+            updateParams = [actualNewHealth, newMissions, new Date().toISOString(), userId];
+        }
+        
+        // Apply mission rewards (only if not dead)
+        if (!deathPenalty) {
+            if (mission.reward === 'Spiritual Stones') {
+                updateQuery = `UPDATE cultivation_users SET health_points = ?, missions_completed = ?, last_mission = ?, spiritual_stones = spiritual_stones + ? WHERE user_id = ?`;
+                updateParams = [actualNewHealth, newMissions, new Date().toISOString(), mission.amount, userId];
+            } else if (mission.reward === 'Qi Points') {
+                updateQuery = `UPDATE cultivation_users SET health_points = ?, missions_completed = ?, last_mission = ?, qi_points = qi_points + ? WHERE user_id = ?`;
+                updateParams = [actualNewHealth, newMissions, new Date().toISOString(), mission.amount, userId];
+            }
         }
         
         db.run(updateQuery, updateParams, function(err) {
@@ -1446,18 +1517,38 @@ async function handleMissionCommand(message, db) {
                 return message.reply('❌ Mission failed due to database error!');
             }
             
-            const embed = new EmbedBuilder()
-                .setTitle('🎯 Mission Completed!')
-                .setDescription(`**${mission.name}** - Success!`)
-                .addFields(
-                    { name: '💰 Reward', value: `${mission.amount} ${mission.reward}`, inline: true },
-                    { name: '❤️ Health Cost', value: `${adjustedHealthCost} HP`, inline: true },
-                    { name: '📊 Missions Completed', value: newMissions.toString(), inline: true },
-                    { name: '❤️ Current Health', value: `${newHealth}/${user.max_health}`, inline: false }
-                )
-                .setColor(0x00FF00)
-                .setImage('attachment://Cultivation_realm_landscape_742615ac.png')
-                .setFooter({ text: `Style Bonus: ${style.name} reduces health cost by ${Math.round((1 - 1/style.healthMultiplier) * 100)}%` });
+            let embed;
+            
+            if (deathPenalty) {
+                // Death message
+                embed = new EmbedBuilder()
+                    .setTitle('💀 Mission Failed - Death!')
+                    .setDescription(`**${mission.name}** - You pushed too hard and perished!`)
+                    .addFields(
+                        { name: '❤️ Health Lost', value: `${adjustedHealthCost} HP`, inline: true },
+                        { name: '💀 Status', value: 'Dead', inline: true },
+                        { name: '⏰ Revival Time', value: '4 hours', inline: true },
+                        { name: '❌ Mission Outcome', value: 'Failed - No rewards received', inline: false },
+                        { name: '🚫 Death Penalty', value: 'Cannot take missions, cultivate, or perform actions until revival', inline: false }
+                    )
+                    .setColor(0xFF0000)
+                    .setImage('attachment://Cultivation_realm_landscape_742615ac.png')
+                    .setFooter({ text: 'Learn from this failure and return stronger!' });
+            } else {
+                // Success message
+                embed = new EmbedBuilder()
+                    .setTitle('🎯 Mission Completed!')
+                    .setDescription(`**${mission.name}** - Success!`)
+                    .addFields(
+                        { name: '💰 Reward', value: `${mission.amount} ${mission.reward}`, inline: true },
+                        { name: '❤️ Health Cost', value: `${adjustedHealthCost} HP`, inline: true },
+                        { name: '📊 Missions Completed', value: newMissions.toString(), inline: true },
+                        { name: '❤️ Current Health', value: `${actualNewHealth}/${user.max_health}`, inline: false }
+                    )
+                    .setColor(actualNewHealth < user.max_health * 0.2 ? 0xFFD700 : 0x00FF00)
+                    .setImage('attachment://Cultivation_realm_landscape_742615ac.png')
+                    .setFooter({ text: `Style Bonus: ${style.name} reduces health cost by ${Math.round((1 - 1/style.healthMultiplier) * 100)}%` });
+            }
             
             message.reply({ 
                 embeds: [embed],
@@ -1471,7 +1562,7 @@ async function handleMissionCommand(message, db) {
 async function handleHealthCommand(message, db) {
     const userId = message.author.id;
     
-    db.get(`SELECT health_points, max_health, cultivation_style FROM cultivation_users WHERE user_id = ?`, [userId], (err, user) => {
+    db.get(`SELECT * FROM cultivation_users WHERE user_id = ?`, [userId], (err, user) => {
         if (err) {
             console.error('Database error:', err);
             return message.reply('❌ Database error occurred!');
@@ -1479,6 +1570,41 @@ async function handleHealthCommand(message, db) {
         
         if (!user) {
             return message.reply('🌱 You need to start cultivating first! Use `!cultivate` to begin your journey.');
+        }
+        
+        // Check if user is dead
+        if (checkDeathPenalty(user)) {
+            const penaltyEnd = new Date(user.death_penalty_until);
+            const timeLeft = Math.ceil((penaltyEnd.getTime() - Date.now()) / 60000);
+            const hoursLeft = Math.floor(timeLeft / 60);
+            const minutesLeft = timeLeft % 60;
+            
+            const embed = new EmbedBuilder()
+                .setTitle('💀 Death Status')
+                .setDescription('You have perished from overexertion!')
+                .addFields(
+                    { name: '💀 Status', value: 'Dead', inline: true },
+                    { name: '⏰ Revival Time', value: `${hoursLeft}h ${minutesLeft}m`, inline: true },
+                    { name: '❤️ Health', value: '0/1000 (Dead)', inline: true },
+                    { name: '🚫 Restrictions', value: 'Cannot cultivate, take missions, or perform actions until revival', inline: false }
+                )
+                .setColor(0x000000)
+                .setImage('attachment://Meditating_cultivation_character_64235464.png');
+            
+            return message.reply({ 
+                embeds: [embed],
+                files: ['./static/images/Meditating_cultivation_character_64235464.png']
+            });
+        }
+        
+        // Regenerate health
+        const originalHealth = user.health_points;
+        user = regenerateHealth(user);
+        
+        // Update health in database if it changed
+        if (user.health_points !== originalHealth) {
+            db.run(`UPDATE cultivation_users SET health_points = ?, last_health_regen = ? WHERE user_id = ?`, 
+                [user.health_points, user.last_health_regen, userId]);
         }
         
         const healthPercent = Math.round((user.health_points / user.max_health) * 100);
@@ -1502,7 +1628,7 @@ async function handleHealthCommand(message, db) {
             .addFields(
                 { name: '💖 Current Health', value: `${user.health_points}/${user.max_health} (${healthPercent}%)`, inline: true },
                 { name: '📊 Health Bar', value: `\`${healthBar}\``, inline: false },
-                { name: '💡 Recovery Tips', value: '• Rest naturally recovers 50 HP per hour\n• Use healing pills from the shop\n• Body cultivation style provides maximum health', inline: false }
+                { name: '💡 Recovery Tips', value: `• Health regenerates 1% per minute (${Math.floor(user.max_health * 0.01)} HP/min)\n• Use healing pills from the shop\n• Body cultivation style provides maximum health\n• Avoid missions when below 20% health`, inline: false }
             )
             .setColor(healthPercent > 70 ? 0x00FF00 : healthPercent > 30 ? 0xFFD700 : 0xFF0000)
             .setImage('attachment://Meditating_cultivation_character_64235464.png');
