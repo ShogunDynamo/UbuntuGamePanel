@@ -1941,9 +1941,12 @@ async function handleMissionCommand(message, db) {
         }
         
         // Base mission types
+        // Calculate qi requirement for current level
+        const currentLevelQiCost = calculateQiRequirement(user.cultivation_level);
+        
         const baseMissionTypes = [
             { name: 'Herb Gathering', baseHealthCost: 50, reward: 'Spiritual Stones', baseAmount: Math.floor(currentRealm.stoneReward * 0.5) },
-            { name: 'Beast Hunting', baseHealthCost: 100, reward: 'Cultivation Experience', baseAmount: Math.floor(currentRealm.qiCost * 0.3) },
+            { name: 'Beast Hunting', baseHealthCost: 100, reward: 'Cultivation Experience', baseAmount: Math.floor(currentLevelQiCost * 0.3) },
             { name: 'Dao Comprehension', baseHealthCost: 30, reward: 'Qi Points', baseAmount: Math.floor(user.qi_points * 0.2) },
             { name: 'Sect Protection', baseHealthCost: 150, reward: 'Rare Pills', baseAmount: 1 },
             { name: 'Ancient Ruins Exploration', baseHealthCost: 200, reward: 'Weapon Materials', baseAmount: 1 },
