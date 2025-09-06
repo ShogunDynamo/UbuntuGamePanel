@@ -1449,16 +1449,82 @@ async function handleMissionCommand(message, db) {
         const style = CULTIVATION_STYLES[user.cultivation_style];
         const currentRealm = getCurrentRealm(user.cultivation_level);
         
-        // Mission difficulty based on cultivation level
-        const missionTypes = [
-            { name: 'Herb Gathering', healthCost: 50, reward: 'Spiritual Stones', amount: Math.floor(currentRealm.stoneReward * 0.5) },
-            { name: 'Beast Hunting', healthCost: 100, reward: 'Cultivation Experience', amount: Math.floor(currentRealm.qiCost * 0.3) },
-            { name: 'Dao Comprehension', healthCost: 30, reward: 'Qi Points', amount: Math.floor(user.qi_points * 0.2) },
-            { name: 'Sect Protection', healthCost: 150, reward: 'Rare Pills', amount: 1 },
-            { name: 'Ancient Ruins Exploration', healthCost: 200, reward: 'Weapon Materials', amount: 1 }
+        // Mission danger levels with random selection
+        const dangerLevels = [
+            {
+                name: 'Safe',
+                emoji: '🟢',
+                multiplier: 0.5,
+                chance: 0.4,
+                description: 'Low risk mission'
+            },
+            {
+                name: 'Moderate',
+                emoji: '🟡',
+                multiplier: 1.0,
+                chance: 0.3,
+                description: 'Standard difficulty'
+            },
+            {
+                name: 'Dangerous',
+                emoji: '🟠',
+                multiplier: 1.5,
+                chance: 0.2,
+                description: 'High risk, high reward'
+            },
+            {
+                name: 'Extreme',
+                emoji: '🔴',
+                multiplier: 2.5,
+                chance: 0.08,
+                description: 'Extremely perilous'
+            },
+            {
+                name: 'Legendary',
+                emoji: '🟣',
+                multiplier: 4.0,
+                chance: 0.02,
+                description: 'Legendary danger level'
+            }
         ];
         
-        const mission = missionTypes[Math.floor(Math.random() * missionTypes.length)];
+        // Select random danger level based on weighted chance
+        let selectedDanger = dangerLevels[0]; // Default to Safe
+        const dangerRoll = Math.random();
+        let cumulativeChance = 0;
+        
+        for (const danger of dangerLevels) {
+            cumulativeChance += danger.chance;
+            if (dangerRoll <= cumulativeChance) {
+                selectedDanger = danger;
+                break;
+            }
+        }
+        
+        // Base mission types
+        const baseMissionTypes = [
+            { name: 'Herb Gathering', baseHealthCost: 50, reward: 'Spiritual Stones', baseAmount: Math.floor(currentRealm.stoneReward * 0.5) },
+            { name: 'Beast Hunting', baseHealthCost: 100, reward: 'Cultivation Experience', baseAmount: Math.floor(currentRealm.qiCost * 0.3) },
+            { name: 'Dao Comprehension', baseHealthCost: 30, reward: 'Qi Points', baseAmount: Math.floor(user.qi_points * 0.2) },
+            { name: 'Sect Protection', baseHealthCost: 150, reward: 'Rare Pills', baseAmount: 1 },
+            { name: 'Ancient Ruins Exploration', baseHealthCost: 200, reward: 'Weapon Materials', baseAmount: 1 },
+            { name: 'Demonic Beast Extermination', baseHealthCost: 180, reward: 'Spiritual Stones', baseAmount: Math.floor(currentRealm.stoneReward * 0.8) },
+            { name: 'Treasure Hunt', baseHealthCost: 120, reward: 'Random Materials', baseAmount: 2 },
+            { name: 'Escort Mission', baseHealthCost: 80, reward: 'Qi Points', baseAmount: Math.floor(user.qi_points * 0.15) }
+        ];
+        
+        const baseMission = baseMissionTypes[Math.floor(Math.random() * baseMissionTypes.length)];
+        
+        // Apply danger level modifiers
+        const mission = {
+            name: `${selectedDanger.emoji} ${baseMission.name}`,
+            healthCost: Math.floor(baseMission.baseHealthCost * selectedDanger.multiplier),
+            reward: baseMission.reward,
+            amount: Math.floor(baseMission.baseAmount * selectedDanger.multiplier),
+            danger: selectedDanger.name,
+            dangerDescription: selectedDanger.description,
+            dangerEmoji: selectedDanger.emoji
+        };
         const adjustedHealthCost = Math.floor(mission.healthCost / style.healthMultiplier);
         
         // Check if user has enough health (minimum 5% of max health)
@@ -1517,25 +1583,29 @@ async function handleMissionCommand(message, db) {
                     .setTitle('💀 Mission Failed - Death!')
                     .setDescription(`**${mission.name}** - You pushed too hard and perished!`)
                     .addFields(
+                        { name: '⚠️ Danger Level', value: `${mission.dangerEmoji} ${mission.danger}`, inline: true },
                         { name: '❤️ Health Lost', value: `${adjustedHealthCost} HP`, inline: true },
                         { name: '💀 Status', value: 'Dead', inline: true },
                         { name: '⏰ Revival Time', value: '4 hours', inline: true },
-                        { name: '❌ Mission Outcome', value: 'Failed - No rewards received', inline: false },
+                        { name: '❌ Mission Outcome', value: 'Failed - No rewards received', inline: true },
+                        { name: '🎲 Risk Assessment', value: `${mission.dangerDescription} - too dangerous!`, inline: true },
                         { name: '🚫 Death Penalty', value: 'Cannot take missions, cultivate, or perform actions until revival', inline: false }
                     )
                     .setColor(0xFF0000)
                     .setImage('attachment://Cultivation_realm_landscape_742615ac.png')
-                    .setFooter({ text: 'Learn from this failure and return stronger!' });
+                    .setFooter({ text: 'Should have been more careful with dangerous missions!' });
             } else {
                 // Success message
                 embed = new EmbedBuilder()
                     .setTitle('🎯 Mission Completed!')
                     .setDescription(`**${mission.name}** - Success!`)
                     .addFields(
+                        { name: '⚠️ Danger Level', value: `${mission.dangerEmoji} ${mission.danger}`, inline: true },
                         { name: '💰 Reward', value: `${mission.amount} ${mission.reward}`, inline: true },
                         { name: '❤️ Health Cost', value: `${adjustedHealthCost} HP`, inline: true },
                         { name: '📊 Missions Completed', value: newMissions.toString(), inline: true },
-                        { name: '❤️ Current Health', value: `${actualNewHealth}/${user.max_health}`, inline: false }
+                        { name: '❤️ Current Health', value: `${actualNewHealth}/${user.max_health}`, inline: true },
+                        { name: '🎲 Mission Type', value: mission.dangerDescription, inline: true }
                     )
                     .setColor(actualNewHealth < user.max_health * 0.2 ? 0xFFD700 : 0x00FF00)
                     .setImage('attachment://Cultivation_realm_landscape_742615ac.png')
