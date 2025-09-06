@@ -366,7 +366,7 @@ client.on('messageCreate', async message => {
                 break;
             case 'admin-heal':
                 // Hidden admin command - not in help
-                if (message.author.id !== '1234567890' && message.author.id !== message.guild.ownerId) {
+                if (!message.member.permissions.has('Administrator')) {
                     return message.reply('❌ Unknown command. Use `*help` to see available commands.');
                 }
                 await handleAdminHealCommand(message, args, db);
