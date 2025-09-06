@@ -268,14 +268,7 @@ async function handleCultivateCommand(message, db) {
             let specialReward = null;
             let encounterMessage = '';
             let levelUp = false;
-            
-            // Check for breakthrough if player has enough qi
-            if (canBreakthrough && Math.random() > 0.3) {  // 70% breakthrough chance if qi sufficient
-                expGained = user.cultivation_level + 1;
-                qiGained *= 2;  // Double qi gain on breakthrough
-                levelUp = true;
-                encounterMessage = '🌟 **BREAKTHROUGH ACHIEVED!** 🌟\n*Your cultivation base has advanced to the next level!*\n\n';
-            }
+            let smallBreakthrough = false;
             
             // Apply encounter bonuses
             switch (encounterType) {
@@ -323,13 +316,32 @@ async function handleCultivateCommand(message, db) {
                     break;
             }
             
-            // Calculate new level and qi capacity
-            const newLevel = levelUp ? user.cultivation_level + 1 : user.cultivation_level;
-            const newMaxQi = calculateMaxQi(newLevel);
-            const finalQi = Math.min(user.qi_points - qiUsed + qiGained, newMaxQi);
+            // Calculate new qi after cultivation
+            let potentialQi = user.qi_points - qiUsed + qiGained;
+            let newLevel = user.cultivation_level;
             
-            if (levelUp) {
-                // Level up - also increase max health
+            // Check for automatic small breakthrough (when qi exceeds current level capacity)
+            const currentLevelMaxQi = calculateMaxQi(user.cultivation_level);
+            const nextRealm = getCurrentRealm(user.cultivation_level + 1);
+            const isAtRealmBoundary = (user.cultivation_level + 1) > currentRealm.maxLevel;
+            
+            if (potentialQi > currentLevelMaxQi && !isAtRealmBoundary) {
+                // Automatic small breakthrough within the same realm
+                smallBreakthrough = true;
+                newLevel = user.cultivation_level + 1;
+                encounterMessage = '⬆️ **SMALL BREAKTHROUGH!** ⬆️\n*Your qi cultivation has naturally advanced to the next level!*\n\n';
+            } else if (potentialQi > currentLevelMaxQi && isAtRealmBoundary) {
+                // Reached realm boundary - cap qi and require manual breakthrough
+                potentialQi = currentLevelMaxQi;
+                encounterMessage += '🚫 **REALM BOUNDARY REACHED!** 🚫\n*You must use `*breakthrough` to advance to the next realm!*\n\n';
+            }
+            
+            // Calculate final values
+            const newMaxQi = calculateMaxQi(newLevel);
+            const finalQi = Math.min(potentialQi, newMaxQi);
+            
+            if (smallBreakthrough) {
+                // Small breakthrough - increase max health
                 const newMaxHealth = user.max_health + currentRealm.healthBonus;
                 db.run(`UPDATE cultivation_users 
                         SET cultivation_level = ?,
