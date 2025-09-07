@@ -846,6 +846,15 @@ function startBackgroundTasks() {
         await lolTracker.updateAllLolRanks();
     });
     rankUpdater.start();
+    
+    // Keepalive system (every 5 minutes)
+    const keepalive = new cron.CronJob('*/5 * * * *', () => {
+        const fs = require('fs');
+        const timestamp = new Date().toISOString();
+        fs.appendFileSync('keepalive.txt', '.\n');
+        console.log(`🟢 Keepalive: ${timestamp}`);
+    });
+    keepalive.start();
 }
 
 
