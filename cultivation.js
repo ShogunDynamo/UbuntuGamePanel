@@ -386,7 +386,14 @@ async function handleCultivateCommand(message, db) {
             
             // Calculate final values
             const newMaxQi = calculateMaxQi(newLevel);
-            const finalQi = Math.min(potentialQi, newMaxQi);
+            let finalQi;
+            
+            if (isRealmSuppressed) {
+                // When realm is suppressed, allow qi to accumulate beyond normal limits
+                finalQi = potentialQi;
+            } else {
+                finalQi = Math.min(potentialQi, newMaxQi);
+            }
             
             if (smallBreakthrough) {
                 // Small breakthrough - increase max health

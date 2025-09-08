@@ -392,6 +392,9 @@ client.on('messageCreate', async message => {
             case 'weapon-trial':
                 await cultivation.handleWeaponTrialCommand(message, args, db);
                 break;
+            case 'suppress':
+                await cultivation.handleSuppressCommand(message, db);
+                break;
             case 'admin-heal':
                 // Hidden admin command - not in help
                 if (!message.member.permissions.has('Administrator')) {
