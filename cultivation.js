@@ -219,14 +219,20 @@ async function handleCultivateCommand(message, db) {
         const lastCultivation = new Date(user.last_cultivation).getTime();
         const cooldown = 900000; // 15 minutes
         
-        if (lastCultivation && (now - lastCultivation) < cooldown) {
-            const timeLeft = Math.ceil((cooldown - (now - lastCultivation)) / 60000);
-            return message.reply(`⏰ You must wait ${timeLeft} more minutes before cultivating again!`);
-        }
-        
         // Calculate required qi for breakthrough
         const requiredQi = calculateQiRequirement(user.cultivation_level + 1);
         const currentMaxQi = calculateMaxQi(user.cultivation_level);
+        
+        // Check if user has excess qi (can bypass cooldown for small breakthroughs)
+        const hasExcessQi = user.qi_points > currentMaxQi;
+        const nextRealm = getCurrentRealm(user.cultivation_level + 1);
+        const isAtRealmBoundary = (user.cultivation_level + 1) > currentRealm.maxLevel;
+        
+        // Apply cooldown only if no excess qi available for small breakthrough
+        if (lastCultivation && (now - lastCultivation) < cooldown && (!hasExcessQi || isAtRealmBoundary)) {
+            const timeLeft = Math.ceil((cooldown - (now - lastCultivation)) / 60000);
+            return message.reply(`⏰ You must wait ${timeLeft} more minutes before cultivating again!`);
+        }
         
         if (user.qi_points < Math.min(requiredQi * 0.1, 100)) {
             return message.reply(`💧 You need at least ${Math.min(requiredQi * 0.1, 100)} Qi points to cultivate! Current: ${user.qi_points}/${currentMaxQi}`);
