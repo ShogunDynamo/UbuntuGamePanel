@@ -2520,6 +2520,62 @@ async function handleUpgradeRootCommand(message, args, db) {
     });
 }
 
+// Suppress Command - Toggle Realm Suppression
+async function handleSuppressCommand(message, db) {
+    const userId = message.author.id;
+    
+    db.get(`SELECT * FROM cultivation_users WHERE user_id = ?`, [userId], (err, user) => {
+        if (err) {
+            console.error('Database error:', err);
+            return message.reply('❌ Database error occurred!');
+        }
+        
+        if (!user) {
+            return message.reply('🌱 You need to start cultivating first! Use `*cultivate` to begin your journey.');
+        }
+        
+        const currentRealm = getCurrentRealm(user.cultivation_level);
+        const currentSuppression = user.realm_suppression === 1;
+        const newSuppression = currentSuppression ? 0 : 1;
+        
+        db.run(`UPDATE cultivation_users SET realm_suppression = ? WHERE user_id = ?`, 
+               [newSuppression, userId], (updateErr) => {
+            if (updateErr) {
+                console.error('Database error:', updateErr);
+                return message.reply('❌ Failed to toggle realm suppression!');
+            }
+            
+            const { EmbedBuilder } = require('discord.js');
+            const embed = new EmbedBuilder()
+                .setTitle(newSuppression ? '🔒 Realm Suppression Activated' : '🔓 Realm Suppression Deactivated')
+                .setDescription(newSuppression ? 
+                    '**You have chosen to suppress your cultivation realm!**\n\n*You will no longer automatically breakthrough when your qi exceeds your level capacity. This allows you to build a stronger foundation by accumulating more qi, potentially enabling multi-level breakthroughs later.*' :
+                    '**You have released your realm suppression!**\n\n*Your cultivation will now proceed normally. Automatic small breakthroughs will occur when your qi exceeds your level capacity.*')
+                .addFields(
+                    { name: '🧘 Current Level', value: user.cultivation_level.toString(), inline: true },
+                    { name: '🏮 Current Realm', value: currentRealm.name, inline: true },
+                    { name: '💧 Current Qi', value: `${user.qi_points}/${calculateMaxQi(user.cultivation_level)}`, inline: true },
+                    { name: '🔒 Suppression Status', value: newSuppression ? 'Active' : 'Inactive', inline: true },
+                    { name: '💡 Benefits', value: newSuppression ? 
+                        'Build stronger foundation\nAccumulate excess qi\nChance for multi-breakthrough' :
+                        'Normal progression\nAutomatic small breakthroughs\nStandard cultivation path', 
+                        inline: true },
+                    { name: '⚠️ Note', value: newSuppression ? 
+                        'With 1.5x qi and luck (20%), you can skip multiple levels at once!' :
+                        'You will breakthrough naturally when qi exceeds capacity.',
+                        inline: false }
+                )
+                .setColor(newSuppression ? 0x8B0000 : 0x32CD32)
+                .setImage('attachment://Meditating_cultivation_character_64235464.png');
+            
+            message.reply({ 
+                embeds: [embed],
+                files: ['./static/images/Meditating_cultivation_character_64235464.png']
+            });
+        });
+    });
+}
+
 module.exports = {
     handleCultivateCommand,
     handleBreakthroughCommand,
@@ -2541,6 +2597,7 @@ module.exports = {
     handleHealthCommand,
     handleRootPotionsCommand,
     handleUpgradeRootCommand,
+    handleSuppressCommand,
     getCurrentRealm,
     APOTHEOSIS_REALMS,
     WEAPON_TIERS,
