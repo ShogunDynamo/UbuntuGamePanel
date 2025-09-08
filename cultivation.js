@@ -326,20 +326,62 @@ async function handleCultivateCommand(message, db) {
             let potentialQi = user.qi_points - qiUsed + qiGained;
             let newLevel = user.cultivation_level;
             
-            // Check for automatic small breakthrough (when qi exceeds current level capacity)
+            // Check for breakthrough logic (considering realm suppression)
             const currentLevelMaxQi = calculateMaxQi(user.cultivation_level);
             const nextRealm = getCurrentRealm(user.cultivation_level + 1);
             const isAtRealmBoundary = (user.cultivation_level + 1) > currentRealm.maxLevel;
+            const isRealmSuppressed = user.realm_suppression === 1;
             
-            if (potentialQi > currentLevelMaxQi && !isAtRealmBoundary) {
-                // Automatic small breakthrough within the same realm
-                smallBreakthrough = true;
-                newLevel = user.cultivation_level + 1;
-                encounterMessage = '⬆️ **SMALL BREAKTHROUGH!** ⬆️\n*Your qi cultivation has naturally advanced to the next level!*\n\n';
-            } else if (potentialQi > currentLevelMaxQi && isAtRealmBoundary) {
+            if (!isRealmSuppressed && potentialQi > currentLevelMaxQi && !isAtRealmBoundary) {
+                // Check for potential multi-breakthrough first
+                let levelsToSkip = 1;
+                let totalQiNeeded = calculateQiRequirement(user.cultivation_level + 1);
+                
+                // Calculate how many levels they could potentially skip
+                while (!isAtRealmBoundary && levelsToSkip < 5) { // Max 5 levels
+                    const nextLevelQiReq = calculateQiRequirement(user.cultivation_level + levelsToSkip + 1);
+                    totalQiNeeded += nextLevelQiReq;
+                    
+                    // Check if they have enough qi for the next level too
+                    const checkLevel = user.cultivation_level + levelsToSkip + 1;
+                    const checkRealm = getCurrentRealm(checkLevel);
+                    const wouldBeAtBoundary = checkLevel > checkRealm.maxLevel;
+                    
+                    if (potentialQi >= totalQiNeeded && !wouldBeAtBoundary) {
+                        levelsToSkip++;
+                    } else {
+                        break;
+                    }
+                }
+                
+                // Multi-breakthrough attempt (need 1.5x qi and 20% chance)
+                if (levelsToSkip > 1 && potentialQi >= totalQiNeeded * 1.5) {
+                    const multiBreakthroughChance = Math.random();
+                    if (multiBreakthroughChance < 0.2) { // 20% chance
+                        // SUCCESS: Multi-level breakthrough!
+                        smallBreakthrough = true;
+                        newLevel = user.cultivation_level + levelsToSkip;
+                        encounterMessage = `🚀 **MULTI-BREAKTHROUGH!** 🚀\n*Your accumulated qi erupted, skipping ${levelsToSkip} levels at once!*\n*Your profound foundation has paid off!*\n\n`;
+                        stonesGained += levelsToSkip * 5; // Bonus stones for multi-breakthrough
+                    } else {
+                        // FAILED: Normal single breakthrough
+                        smallBreakthrough = true;
+                        newLevel = user.cultivation_level + 1;
+                        encounterMessage = '⬆️ **SMALL BREAKTHROUGH!** ⬆️\n*Your qi cultivation has naturally advanced to the next level!*\n*The accumulated qi wasn\'t quite enough for a multi-breakthrough...*\n\n';
+                    }
+                } else {
+                    // Normal single breakthrough
+                    smallBreakthrough = true;
+                    newLevel = user.cultivation_level + 1;
+                    encounterMessage = '⬆️ **SMALL BREAKTHROUGH!** ⬆️\n*Your qi cultivation has naturally advanced to the next level!*\n\n';
+                }
+            } else if (!isRealmSuppressed && potentialQi > currentLevelMaxQi && isAtRealmBoundary) {
                 // Reached realm boundary - cap qi and require manual breakthrough
                 potentialQi = currentLevelMaxQi;
                 encounterMessage += '🚫 **REALM BOUNDARY REACHED!** 🚫\n*You must use `*breakthrough` to advance to the next realm!*\n\n';
+            } else if (isRealmSuppressed) {
+                // Realm suppression active - allow qi to accumulate beyond normal limits
+                encounterMessage += '🔒 **REALM SUPPRESSED** 🔒\n*You suppress your breakthrough, building a stronger foundation...*\n\n';
             }
             
             // Calculate final values

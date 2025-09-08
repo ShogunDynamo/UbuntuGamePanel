@@ -84,6 +84,12 @@ db.serialize(() => {
             console.log('Column unlocked_weapons already exists or other error:', err.message);
         }
     });
+    
+    db.run(`ALTER TABLE cultivation_users ADD COLUMN realm_suppression INTEGER DEFAULT 0`, (err) => {
+        if (err && !err.message.includes('duplicate column')) {
+            console.log('Column realm_suppression already exists or other error:', err.message);
+        }
+    });
 
     // League of Legends tracking
     db.run(`CREATE TABLE IF NOT EXISTS lol_users (
